@@ -24,7 +24,7 @@
 		691A771BFF5CE50294B49148 /* TowerStatsComponent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDE79B0995E5C5B5360EFADA /* TowerStatsComponent.swift */; };
 		6AC30D2C94324BB50766453C /* HeavyDroneEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D349281A822100EECF8A65AB /* HeavyDroneEntity.swift */; };
 		7710380A16E26668152F1351 /* FighterEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154227CFE8F456841C7DE947 /* FighterEntity.swift */; };
-		781F3B8C7039AEC0AC5F2722 /* ConveyorBeltManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE2C3DA3DFC623DED35C43E /* ConveyorBeltManager.swift */; };
+		781F3B8C7039AEC0AC5F2722 /* TowerPaletteManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BE2C3DA3DFC623DED35C43E /* TowerPaletteManager.swift */; };
 		79A0886C50AF7615663C1D9B /* EnemyMissileEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3619EA960005F014CAFE3D9 /* EnemyMissileEntity.swift */; };
 		8117D7CD7C573AA2F49852BD /* CruiseMissileEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E146F79F31B3C66E5D69ADC /* CruiseMissileEntity.swift */; };
 		848313676039A5C56B482EC4 /* GridMap.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5370C041DACB6C0053E400B /* GridMap.swift */; };
@@ -124,7 +124,7 @@
 		325D875BD641413BA6D78230 /* TowerRotationComponent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TowerRotationComponent.swift; sourceTree = "<group>"; };
 		34752394F1A90BC0FAF13CAD /* RadarComponent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RadarComponent.swift; sourceTree = "<group>"; };
 		3A3FAC8A0B193A071848231B /* AnimationTextureCache.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AnimationTextureCache.swift; sourceTree = "<group>"; };
-		3BE2C3DA3DFC623DED35C43E /* ConveyorBeltManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConveyorBeltManager.swift; sourceTree = "<group>"; };
+		3BE2C3DA3DFC623DED35C43E /* TowerPaletteManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TowerPaletteManager.swift; sourceTree = "<group>"; };
 		3EBB30BC3A53DAC4BF70B7BE /* HarmMissileEntity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HarmMissileEntity.swift; sourceTree = "<group>"; };
 		40491258680FF407F42A4C77 /* InPlaySKScene+GameEvents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "InPlaySKScene+GameEvents.swift"; sourceTree = "<group>"; };
 		45D7F4B210E795096BD2E49B /* InGameSettingsMenu.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InGameSettingsMenu.swift; sourceTree = "<group>"; };
@@ -250,7 +250,7 @@
 				0C011B81159844D3C7B0449B /* MilitaryAidManager.swift */,
 				25E9B506C99B4585BE5AD97A /* TowerSynergyManager.swift */,
 				602446D8463333F1C8470BCA /* CampaignManager.swift */,
-				3BE2C3DA3DFC623DED35C43E /* ConveyorBeltManager.swift */,
+				3BE2C3DA3DFC623DED35C43E /* TowerPaletteManager.swift */,
 				8733782335164078D672CC11 /* SettlementManager.swift */,
 			);
 			name = Managers;
@@ -674,7 +674,7 @@
 				B57152D34E9C3E67E997616F /* OrlanDroneEntity.swift in Sources */,
 				A4D058169AE7BC53878D6758 /* TowerSynergyManager.swift in Sources */,
 				61CB429A9B0AFF9FAC5C6864 /* CampaignManager.swift in Sources */,
-				781F3B8C7039AEC0AC5F2722 /* ConveyorBeltManager.swift in Sources */,
+				781F3B8C7039AEC0AC5F2722 /* TowerPaletteManager.swift in Sources */,
 				342D3B16227FFC7A8D050745 /* SettlementEntity.swift in Sources */,
 				D51976B1A53E01028C4839ED /* SettlementManager.swift in Sources */,
 				A312DC9661D94B247703231E /* AnimationTextureCache.swift in Sources */,

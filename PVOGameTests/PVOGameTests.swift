@@ -901,18 +901,46 @@ final class PVOGameTests: XCTestCase {
         XCTAssertTrue(scene.isEndOverlayInputEnabled(at: 0))
     }
 
-    func testConveyorBeltCapsSimultaneousRefineryCards() {
+    func testTowerPaletteShowsFixedAvailableTowersAndCooldowns() {
         let (scene, _) = makeScene()
-        let belt = ConveyorBeltManager()
-        belt.setAvailableTowers([.autocannon, .oilRefinery])
-        belt.instantMode = true
+        let palette = TowerPaletteManager()
+        palette.setAvailableTowers([.autocannon, .radar, .oilRefinery])
+        palette.setup(in: scene, safeBottom: 0)
 
-        for _ in 0..<50 {
-            belt.setup(in: scene, safeBottom: 0)
-            belt.update(deltaTime: 0.1, isBuildPhase: true)
-            let refineryCount = belt.slots.compactMap { $0 }.filter { $0 == .oilRefinery }.count
-            XCTAssertLessThanOrEqual(refineryCount, ConveyorBeltManager.maxSimultaneousRefineryCards)
-        }
+        XCTAssertEqual(palette.slots, [.autocannon, .radar, .oilRefinery])
+        XCTAssertFalse(palette.isOnCooldown(at: 0))
+
+        // Select and consume autocannon -> enters cooldown
+        XCTAssertTrue(palette.handleTap(nodeName: "paletteCard_0"))
+        XCTAssertEqual(palette.selectedTowerType, .autocannon)
+        XCTAssertEqual(palette.consumeSelected(), .autocannon)
+        XCTAssertTrue(palette.isOnCooldown(at: 0))
+        XCTAssertNil(palette.selectedTowerType)
+
+        // Cannot select while cooling down
+        XCTAssertTrue(palette.handleTap(nodeName: "paletteCard_0"))
+        XCTAssertNil(palette.selectedTowerType)
+
+        // Cooldown expires after placementCooldown seconds
+        palette.update(deltaTime: TowerType.autocannon.placementCooldown)
+        XCTAssertFalse(palette.isOnCooldown(at: 0))
+        XCTAssertTrue(palette.handleTap(nodeName: "paletteCard_0"))
+        XCTAssertEqual(palette.selectedTowerType, .autocannon)
+    }
+
+    func testTowerPaletteAffordabilityAndInstantCooldowns() {
+        let (scene, _) = makeScene()
+        let palette = TowerPaletteManager()
+        palette.setAvailableTowers([.autocannon, .oilRefinery])
+        palette.setup(in: scene, safeBottom: 0)
+
+        palette.updateAffordability(resources: 150)
+        XCTAssertTrue(palette.isReady(at: 0, resources: 150))
+        XCTAssertFalse(palette.isReady(at: 1, resources: 150))
+
+        palette.instantCooldowns = true
+        _ = palette.consumeCard(at: 0)
+        XCTAssertFalse(palette.isOnCooldown(at: 0))
     }
 
     func testGameViewControllerPresentsSceneOnLayout() {

@@ -58,8 +58,8 @@ extension InPlaySKScene {
 
         // Block tower placement
         towerPlacement?.selectTowerType(nil)
-        conveyorBelt.deselect()
-        conveyorBelt.setNightMode(true)
+        towerPalette.deselect()
+        towerPalette.setNightMode(true)
     }
 
     func transitionToDay() {
@@ -81,7 +81,7 @@ extension InPlaySKScene {
         }
 
         // Restore tower placement
-        conveyorBelt.setNightMode(false)
+        towerPalette.setNightMode(false)
 
         // Day = no radar blips. Clear so guns don't keep firing at last-known
         // night positions.
@@ -195,7 +195,7 @@ extension InPlaySKScene {
     func showMainMenu() {
         currentPhase = .mainMenu
         hudNode?.isHidden = true
-        conveyorBelt.removeUI()
+        towerPalette.removeUI()
         startWaveButton?.isHidden = true
         speedButton?.isHidden = true
         settingsButton?.isHidden = true
@@ -542,11 +542,10 @@ extension InPlaySKScene {
         activeRockets.removeAll()
 
         hudNode?.isHidden = false
-        conveyorBelt.setSlotCount(selectedLevel.conveyorSlotCount)
-        conveyorBelt.setAvailableTowers(selectedLevel.availableTowers)
-        conveyorBelt.setGuaranteedTowers(selectedLevel.guaranteedTowers)
-        conveyorBelt.instantMode = selectedLevel.instantConveyor
-        conveyorBelt.setup(in: self, safeBottom: safeBottom)
+        towerPalette.setAvailableTowers(selectedLevel.availableTowers)
+        towerPalette.instantCooldowns = selectedLevel.instantConveyor
+        towerPalette.setup(in: self, safeBottom: safeBottom)
+        towerPalette.updateAffordability(resources: economyManager.resources)
         placePrePlacedTowers()
         startWaveButton?.isHidden = false
         speedButton?.isHidden = false
@@ -608,7 +607,7 @@ extension InPlaySKScene {
         fireControl.reset()
 
         hudNode?.isHidden = true
-        conveyorBelt.removeUI()
+        towerPalette.removeUI()
         startWaveButton?.isHidden = true
         speedButton?.isHidden = true
         settingsButton?.isHidden = true

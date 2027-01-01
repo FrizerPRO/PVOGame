@@ -48,6 +48,20 @@ enum TowerType: String, CaseIterable {
         }
     }
 
+    var placementCooldown: TimeInterval {
+        switch self {
+        case .autocannon: return 3.0
+        case .pzrk: return 3.0
+        case .gepard: return 5.0
+        case .radar: return 5.0
+        case .ewTower: return 6.0
+        case .ciws: return 6.0
+        case .oilRefinery: return 7.0
+        case .interceptor: return 8.0
+        case .samLauncher: return 12.0
+        }
+    }
+
     var baseRange: CGFloat {
         switch self {
         case .autocannon: return 120

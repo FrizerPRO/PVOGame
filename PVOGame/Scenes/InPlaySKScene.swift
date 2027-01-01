@@ -107,7 +107,7 @@ class InPlaySKScene: SKScene {
     var endOverlayInputUnlockTime: TimeInterval = 0
 
     // Tower palette
-    let conveyorBelt = ConveyorBeltManager()
+    let towerPalette = TowerPaletteManager()
 
     // Grid visuals
     var gridLayer: SKNode?
@@ -208,7 +208,7 @@ class InPlaySKScene: SKScene {
     private func setupGrid() {
         let cols = Constants.TowerDefense.gridCols
         let rows = Constants.TowerDefense.gridRows
-        let paletteHeight: CGFloat = 70 + safeBottom   // Conveyor belt above home indicator
+        let paletteHeight: CGFloat = 70 + safeBottom   // Tower palette above home indicator
         let hudHeight: CGFloat = 64 + safeTop          // Top HUD below notch / Dynamic Island
         let cellWidth = frame.width / CGFloat(cols)
         let cellHeight = (frame.height - paletteHeight - hudHeight) / CGFloat(rows)
@@ -404,8 +404,8 @@ class InPlaySKScene: SKScene {
 
         let scaledDt = dt * Double(gameSpeed)
 
-        // Update conveyor belt
-        conveyorBelt.update(deltaTime: dt, isBuildPhase: currentPhase == .build)
+        // Update tower palette cooldowns
+        towerPalette.update(deltaTime: scaledDt)
 
         // Keep night overlay shader uniforms in sync with active explosion holes
         updateNightHoles(currentTime: currentTime)

@@ -25,7 +25,7 @@ extension InPlaySKScene {
     func cancelDrag() {
         guard let state = dragState else { return }
         if state.isDragActive {
-            conveyorBelt.restoreCard(at: state.slotIndex)
+            towerPalette.restoreCard(at: state.slotIndex)
             state.previewNode?.removeAllActions()
             state.previewNode?.removeFromParent()
             state.rangeNode?.removeAllActions()
@@ -184,9 +184,13 @@ extension InPlaySKScene {
                 return
             }
 
-            // Drag initiation: touch on conveyor card
-            if !isNightWave, let slotIdx = conveyorBelt.slotIndex(at: location, in: self),
-               let towerType = conveyorBelt.towerType(at: slotIdx) {
+            // Drag initiation: touch on tower palette card
+            if !isNightWave, let slotIdx = towerPalette.slotIndex(at: location, in: self),
+               let towerType = towerPalette.towerType(at: slotIdx) {
+                if towerPalette.isOnCooldown(at: slotIdx) {
+                    towerPalette.shakeCard(at: slotIdx)
+                    return
+                }
                 cancelDrag()
                 dragState = DragState(slotIndex: slotIdx, towerType: towerType, startLocation: location)
                 return
@@ -196,9 +200,13 @@ extension InPlaySKScene {
         case .combat:
             if abilityManager.handleTap(at: location) { return }
 
-            // Drag initiation: touch on conveyor card
-            if !isNightWave, let slotIdx = conveyorBelt.slotIndex(at: location, in: self),
-               let towerType = conveyorBelt.towerType(at: slotIdx) {
+            // Drag initiation: touch on tower palette card
+            if !isNightWave, let slotIdx = towerPalette.slotIndex(at: location, in: self),
+               let towerType = towerPalette.towerType(at: slotIdx) {
+                if towerPalette.isOnCooldown(at: slotIdx) {
+                    towerPalette.shakeCard(at: slotIdx)
+                    return
+                }
                 cancelDrag()
                 dragState = DragState(slotIndex: slotIdx, towerType: towerType, startLocation: location)
                 return
@@ -233,10 +241,10 @@ extension InPlaySKScene {
 
             // Activate drag
             state.isDragActive = true
-            conveyorBelt.deselect()
+            towerPalette.deselect()
             towerPlacement.selectTowerType(nil)
             towerPlacement.clearPreview()
-            conveyorBelt.grayOutCard(at: state.slotIndex)
+            towerPalette.grayOutCard(at: state.slotIndex)
 
             // Create preview at nearest grid cell or at finger position
             if let gridPos = gridMap.gridPosition(for: location) {
@@ -295,8 +303,8 @@ extension InPlaySKScene {
             // Was a tap, not a drag — forward to existing tap logic
             dragState = nil
             let touchedNode = atPoint(location)
-            if conveyorBelt.handleTap(nodeName: touchedNode.name) {
-                towerPlacement.selectTowerType(conveyorBelt.selectedTowerType)
+            if towerPalette.handleTap(nodeName: touchedNode.name) {
+                towerPlacement.selectTowerType(towerPalette.selectedTowerType)
                 towerPlacement.clearPreview()
             } else {
                 handleTowerInteraction(touchedNode: touchedNode, location: location)
@@ -317,12 +325,12 @@ extension InPlaySKScene {
                 // Place the tower
                 towerPlacement.selectTowerType(towerType)
                 if towerPlacement.placeTower(at: gridPos, economy: economyManager) != nil {
-                    conveyorBelt.consumeCard(at: state.slotIndex)
+                    towerPalette.consumeCard(at: state.slotIndex)
                     towerPlacement.selectTowerType(nil)
                     synergyManager.recalculate(towers: towerPlacement.towers, in: self)
                     updateHUD()
                 } else {
-                    conveyorBelt.restoreCard(at: state.slotIndex)
+                    towerPalette.restoreCard(at: state.slotIndex)
                     towerPlacement.selectTowerType(nil)
                 }
                 state.previewNode?.removeAllActions()
@@ -356,8 +364,8 @@ extension InPlaySKScene {
 
             showInvalidPlacementFeedback(reason: reason, at: feedbackPos)
             shakeAndFadeOutPreview(sprite: state.previewNode, range: state.rangeNode)
-            conveyorBelt.restoreCard(at: state.slotIndex)
-            conveyorBelt.shakeCard(at: state.slotIndex)
+            towerPalette.restoreCard(at: state.slotIndex)
+            towerPalette.shakeCard(at: state.slotIndex)
             triggerErrorHaptic()
         }
 
@@ -408,9 +416,9 @@ extension InPlaySKScene {
             return
         }
 
-        // Conveyor belt card selection
-        if conveyorBelt.handleTap(nodeName: touchedNode.name) {
-            towerPlacement.selectTowerType(conveyorBelt.selectedTowerType)
+        // Tower palette card selection
+        if towerPalette.handleTap(nodeName: touchedNode.name) {
+            towerPlacement.selectTowerType(towerPalette.selectedTowerType)
             towerPlacement.clearPreview()
             return
         }
@@ -424,7 +432,7 @@ extension InPlaySKScene {
                     row: gridPos.row, col: gridPos.col, footprint: footprint, in: gridMap)
                 if gridMap.canPlaceTower(atRow: anchor.row, col: anchor.col, footprint: footprint) {
                     if towerPlacement.placeTower(at: gridPos, economy: economyManager) != nil {
-                        conveyorBelt.consumeSelected()
+                        towerPalette.consumeSelected()
                         towerPlacement.selectTowerType(nil)
                         synergyManager.recalculate(towers: towerPlacement.towers, in: self)
                     }

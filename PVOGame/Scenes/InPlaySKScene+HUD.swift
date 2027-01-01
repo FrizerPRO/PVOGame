@@ -84,9 +84,11 @@ extension InPlaySKScene {
     }
 
     func updateHUD() {
-        resourceLabel?.text = "DP: \(economyManager?.resources ?? 0)"
+        let resources = economyManager?.resources ?? 0
+        resourceLabel?.text = "DP: \(resources)"
         waveLabel?.text = "Wave \(waveManager?.currentWave ?? 0)"
         livesLabel?.text = "HP: \(lives)"
+        towerPalette.updateAffordability(resources: resources)
     }
 
     // MARK: - Debug Wave Info
@@ -198,6 +200,6 @@ extension InPlaySKScene {
     // MARK: - Tower Palette
 
     func setupTowerPalette() {
-        conveyorBelt.setup(in: self, safeBottom: safeBottom)
+        towerPalette.setup(in: self, safeBottom: safeBottom)
     }
 }
