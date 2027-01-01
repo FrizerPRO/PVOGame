@@ -439,8 +439,8 @@ struct LevelDefinition {
     static let campaignLevel1: LevelDefinition = {
         let w: [WaveDefinition] = [
             .campaign(drones: 0, speed: 58, interval: 0.85, batch: 2, health: 2, shahed: 12),
-            .campaign(drones: 0, speed: 62, interval: 0.75, batch: 2, health: 2, shahed: 24, shahedFormation: .chevron),
-            .campaign(drones: 0, speed: 66, interval: 0.65, batch: 3, health: 3, shahed: 60, shahedFormation: .triangle),
+            .campaign(drones: 0, speed: 64, interval: 0.65, batch: 3, health: 3, shahed: 24, shahedFormation: .chevron),
+            .campaign(drones: 0, speed: 68, interval: 0.58, batch: 3, health: 3, shahed: 60, shahedFormation: .triangle),
         ]
         return LevelDefinition(gridLayout: tutorialLayout, dronePaths: sharedPaths,
                                waves: w, startingResources: 200,
