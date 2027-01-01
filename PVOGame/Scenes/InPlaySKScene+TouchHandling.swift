@@ -130,6 +130,7 @@ extension InPlaySKScene {
             }
 
         case .gameOver:
+            guard isEndOverlayInputEnabled() else { return }
             if touchedNode.name == "playAgainButton" {
                 playAgain()
             } else if touchedNode.name == "menuButton_gameOver" {

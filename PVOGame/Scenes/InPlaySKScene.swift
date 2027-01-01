@@ -104,6 +104,7 @@ class InPlaySKScene: SKScene {
     var debugWaveInfoLabel: SKLabelNode?
     var debugKillLogLabel: SKLabelNode?
     var debugKillLogLines: [String] = []
+    var endOverlayInputUnlockTime: TimeInterval = 0
 
     // Tower palette
     let conveyorBelt = ConveyorBeltManager()
@@ -175,7 +176,7 @@ class InPlaySKScene: SKScene {
 
     override func didMove(to view: SKView) {
         super.didMove(to: view)
-        size = view.frame.size
+        size = view.bounds.size
         backgroundColor = UIColor(red: 0.12, green: 0.14, blue: 0.12, alpha: 1)
         physicsWorld.contactDelegate = collisionDelegate
         physicsWorld.gravity = .zero

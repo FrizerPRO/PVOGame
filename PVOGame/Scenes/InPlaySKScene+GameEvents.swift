@@ -342,6 +342,8 @@ extension InPlaySKScene {
 
     func triggerGameOver() {
         currentPhase = .gameOver
+        cancelDrag()
+        lockEndOverlayInput()
         cleanupOffscreenIndicator()
         transitionToDay()
         settingsButton?.isHidden = true

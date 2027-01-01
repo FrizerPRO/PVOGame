@@ -59,7 +59,7 @@ class Constants{
         static let gunPanelHeight: CGFloat = 195
         static let gunCellSize = CGSize(width: 300, height: 170)
         static let settingsButtonSize = CGSize(width: 40, height: 40)
-        static let settingsButtonInsets = CGPoint(x: 20, y: 40)
+        static let settingsButtonInsets = CGPoint(x: 20, y: 36)
         static let settingsMenuWidthRatio: CGFloat = 0.75
         static let settingsMenuHeight: CGFloat = 270
         static let defaultLives = 10
@@ -301,6 +301,7 @@ class Constants{
         static let upgradeCostMultiplier: CGFloat = 1.5
 
         static let hqLives = 20
+        static let endOverlayInputDelay: TimeInterval = 0.8
     }
 
     // MARK: - Kamikaze Drone Constants

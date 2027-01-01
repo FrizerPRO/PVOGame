@@ -17,7 +17,7 @@ class AbilityManager {
         self.scene = scene
         let btnSize = Constants.Abilities.abilityButtonSize
         let spacing: CGFloat = 16
-        let safeBottom: CGFloat = scene.view?.safeAreaInsets.bottom ?? 0
+        let safeBottom: CGFloat = scene.safeBottom
 
         // Horizontal row above the tower palette (palette is at safeBottom + 42)
         let yPos: CGFloat = safeBottom + 95

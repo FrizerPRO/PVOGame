@@ -10,23 +10,33 @@ import SpriteKit
 import GameplayKit
 
 class GameViewController: UIViewController {
+    private var hasPresentedScene = false
+
+    override func loadView() {
+        view = SKView()
+    }
+
     fileprivate func setupView() {
-        let scene = InPlaySKScene(size: view.frame.size)
+        let scene = InPlaySKScene(size: view.bounds.size)
         scene.scaleMode = .aspectFill
-        if let view = self.view as! SKView? {
-            view.presentScene(scene)
-            view.ignoresSiblingOrder = true
-            
-            view.showsFPS = true
-            view.showsNodeCount = true
+        if let skView = view as? SKView {
+            skView.presentScene(scene)
+            skView.ignoresSiblingOrder = true
+            skView.showsFPS = true
+            skView.showsNodeCount = true
         }
     }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        self.view = SKView(frame: view.frame)
-
         AnimationTextureCache.shared.preload()
+    }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // Wait for layout so view.bounds and safeAreaInsets are populated before building HUD/grid.
+        guard !hasPresentedScene, view.bounds.size != .zero else { return }
+        hasPresentedScene = true
         setupView()
     }
     

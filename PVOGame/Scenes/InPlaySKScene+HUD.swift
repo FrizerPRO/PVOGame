@@ -16,7 +16,7 @@ extension InPlaySKScene {
 
         let fontSize = Constants.GameBalance.hudFontSize
         let fontName = Constants.GameBalance.hudFontName
-        let yPos = frame.height - safeTop - 36
+        let yPos = frame.height - safeTop - 22
 
         let rLabel = SKLabelNode(fontNamed: fontName)
         rLabel.fontSize = fontSize
@@ -44,9 +44,10 @@ extension InPlaySKScene {
 
         // Start Wave button
         let btnWidth: CGFloat = 240
-        let btnHeight: CGFloat = 40
+        let btnHeight: CGFloat = 36
+        let controlsY = yPos - 34
         let btn = SKSpriteNode(color: UIColor.systemGreen.withAlphaComponent(0.8), size: CGSize(width: btnWidth, height: btnHeight))
-        btn.position = CGPoint(x: frame.width / 2, y: yPos - 40)
+        btn.position = CGPoint(x: frame.width / 2, y: controlsY)
         btn.zPosition = 96
         btn.name = "startWaveButton"
         btn.isHidden = true
@@ -65,7 +66,7 @@ extension InPlaySKScene {
         // Speed toggle button
         let speedBtnSize: CGFloat = 32
         let speedBtn = SKSpriteNode(color: UIColor.darkGray.withAlphaComponent(0.8), size: CGSize(width: speedBtnSize, height: speedBtnSize))
-        speedBtn.position = CGPoint(x: frame.width - 40, y: yPos - 40)
+        speedBtn.position = CGPoint(x: frame.width - 40, y: controlsY)
         speedBtn.zPosition = 96
         speedBtn.name = "speedButton"
         speedBtn.isHidden = true
@@ -89,6 +90,14 @@ extension InPlaySKScene {
     }
 
     // MARK: - Debug Wave Info
+
+    func clearDebugOverlays() {
+        debugWaveInfoLabel?.removeFromParent()
+        debugWaveInfoLabel = nil
+        debugKillLogLabel?.removeFromParent()
+        debugKillLogLabel = nil
+        debugKillLogLines.removeAll()
+    }
 
     func showDebugWaveInfo() {
         debugWaveInfoLabel?.removeFromParent()

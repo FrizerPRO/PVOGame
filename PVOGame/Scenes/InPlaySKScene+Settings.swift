@@ -39,11 +39,20 @@ extension InPlaySKScene {
         let button = SettingsButton(frame: CGRect(origin: .zero, size: buttonSize)) { [weak self] in
             self?.presentPauseMenu()
         }
+        button.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(button)
-        button.pinLeft(to: view, Int(Constants.GameBalance.settingsButtonInsets.x))
-        button.pinTop(to: view, Int(Constants.GameBalance.settingsButtonInsets.y))
-        button.setWidth(buttonSize.width).isActive = true
-        button.setHeight(buttonSize.height).isActive = true
+        NSLayoutConstraint.activate([
+            button.leadingAnchor.constraint(
+                equalTo: view.leadingAnchor,
+                constant: Constants.GameBalance.settingsButtonInsets.x
+            ),
+            button.topAnchor.constraint(
+                equalTo: view.safeAreaLayoutGuide.topAnchor,
+                constant: Constants.GameBalance.settingsButtonInsets.y
+            ),
+            button.widthAnchor.constraint(equalToConstant: buttonSize.width),
+            button.heightAnchor.constraint(equalToConstant: buttonSize.height),
+        ])
         button.isHidden = true
         settingsButton = button
     }

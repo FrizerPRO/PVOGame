@@ -868,4 +868,64 @@ final class PVOGameTests: XCTestCase {
         XCTAssertEqual(defaultSession?["UISceneConfigurationName"] as? String, AppDelegate.defaultSceneConfigurationName)
         XCTAssertEqual(defaultSession?["UISceneDelegateClassName"] as? String, "PVOGame.SceneDelegate")
     }
+
+    func testStopGameClearsDebugOverlays() {
+        let (scene, _) = makeScene()
+        scene.startGame()
+        scene.startCombatPhase()
+        scene.logKill(weapon: "Gun", enemy: "Shahed")
+
+        XCTAssertNotNil(scene.debugWaveInfoLabel)
+        XCTAssertNotNil(scene.debugKillLogLabel)
+        XCTAssertFalse(scene.debugKillLogLines.isEmpty)
+
+        scene.stopGame()
+
+        XCTAssertNil(scene.debugWaveInfoLabel)
+        XCTAssertNil(scene.debugKillLogLabel)
+        XCTAssertTrue(scene.debugKillLogLines.isEmpty)
+    }
+
+    func testEndOverlayInputDelayBlocksImmediateTaps() {
+        let (scene, _) = makeScene()
+        scene.startGame()
+
+        let shownAt: TimeInterval = 100.0
+        scene.lockEndOverlayInput(now: shownAt)
+
+        XCTAssertFalse(scene.isEndOverlayInputEnabled(at: shownAt))
+        XCTAssertFalse(scene.isEndOverlayInputEnabled(at: shownAt + Constants.TowerDefense.endOverlayInputDelay - 0.05))
+        XCTAssertTrue(scene.isEndOverlayInputEnabled(at: shownAt + Constants.TowerDefense.endOverlayInputDelay))
+
+        scene.startGame()
+        XCTAssertTrue(scene.isEndOverlayInputEnabled(at: 0))
+    }
+
+    func testConveyorBeltCapsSimultaneousRefineryCards() {
+        let (scene, _) = makeScene()
+        let belt = ConveyorBeltManager()
+        belt.setAvailableTowers([.autocannon, .oilRefinery])
+        belt.instantMode = true
+
+        for _ in 0..<50 {
+            belt.setup(in: scene, safeBottom: 0)
+            belt.update(deltaTime: 0.1, isBuildPhase: true)
+            let refineryCount = belt.slots.compactMap { $0 }.filter { $0 == .oilRefinery }.count
+            XCTAssertLessThanOrEqual(refineryCount, ConveyorBeltManager.maxSimultaneousRefineryCards)
+        }
+    }
+
+    func testGameViewControllerPresentsSceneOnLayout() {
+        let controller = GameViewController()
+        controller.loadViewIfNeeded()
+        let skView = controller.view as? SKView
+        XCTAssertNotNil(skView)
+        XCTAssertNil(skView?.scene)
+
+        controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        controller.viewDidLayoutSubviews()
+
+        XCTAssertTrue(skView?.scene is InPlaySKScene)
+        XCTAssertEqual(skView?.scene?.size, CGSize(width: 390, height: 844))
+    }
 }

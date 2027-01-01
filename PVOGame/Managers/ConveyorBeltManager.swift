@@ -13,6 +13,7 @@ import SpriteKit
 class ConveyorBeltManager {
 
     static let defaultSlotCount = 5
+    static let maxSimultaneousRefineryCards = 1
     private(set) var slotCount = 5
     static let buildInterval: TimeInterval = 2.5
     static let combatInterval: TimeInterval = 5.0
@@ -215,8 +216,17 @@ class ConveyorBeltManager {
     }
 
     private func weightedRandom() -> TowerType {
-        let filtered = ConveyorBeltManager.weights.filter { availableTowers.contains($0.0) }
+        var filtered = ConveyorBeltManager.weights.filter { availableTowers.contains($0.0) }
         guard !filtered.isEmpty else { return .autocannon }
+
+        let refineryCountOnBelt = slots.compactMap { $0 }.filter { $0 == .oilRefinery }.count
+        if refineryCountOnBelt >= Self.maxSimultaneousRefineryCards {
+            let combatCandidates = filtered.filter { $0.0 != .oilRefinery }
+            if !combatCandidates.isEmpty {
+                filtered = combatCandidates
+            }
+        }
+
         let totalWeight = filtered.reduce(0) { $0 + $1.1 }
         var roll = Int.random(in: 0..<totalWeight)
         for (type, weight) in filtered {

@@ -485,6 +485,8 @@ extension InPlaySKScene {
         resetLevelSelectState()
 
         currentPhase = .build
+        endOverlayInputUnlockTime = 0
+        clearDebugOverlays()
         score = 0
         dronesDestroyed = 0
         elapsedGameplayTime = 0
@@ -575,6 +577,9 @@ extension InPlaySKScene {
 
     func stopGame() {
         currentPhase = .mainMenu
+        endOverlayInputUnlockTime = 0
+        cancelDrag()
+        clearDebugOverlays()
         cleanupOffscreenIndicator()
         transitionToDay()
 
@@ -647,8 +652,7 @@ extension InPlaySKScene {
         }
 
         updateHUD()
-        debugKillLogLines.removeAll()
-        debugKillLogLabel?.removeFromParent()
+        clearDebugOverlays()
         showDebugWaveInfo()
     }
 
@@ -696,8 +700,21 @@ extension InPlaySKScene {
         updateHUD()
     }
 
+    func lockEndOverlayInput(now: TimeInterval = CACurrentMediaTime()) {
+        endOverlayInputUnlockTime = now + Constants.TowerDefense.endOverlayInputDelay
+    }
+
+    func isEndOverlayInputEnabled(at now: TimeInterval = CACurrentMediaTime()) -> Bool {
+        now >= endOverlayInputUnlockTime
+    }
+
     func showCampaignVictory() {
         currentPhase = .gameOver  // reuse gameOver phase for blocking input
+        cancelDrag()
+        lockEndOverlayInput()
+        settingsButton?.isHidden = true
+        startWaveButton?.isHidden = true
+        speedButton?.isHidden = true
 
         // Award stars
         if let levelId = selectedCampaignLevelId {
