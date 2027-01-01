@@ -287,6 +287,7 @@ struct LevelDefinition {
     let instantConveyor: Bool
     let infiniteLives: Bool
     let prePlacedTowers: [(row: Int, col: Int, type: TowerType)]
+    let abilitiesEnabled: Bool
 
     init(gridLayout: [[Int]], dronePaths: [DronePathDefinition],
          waves: [WaveDefinition], startingResources: Int,
@@ -296,7 +297,8 @@ struct LevelDefinition {
          conveyorSlotCount: Int = 5,
          instantConveyor: Bool = false,
          infiniteLives: Bool = false,
-         prePlacedTowers: [(row: Int, col: Int, type: TowerType)] = []) {
+         prePlacedTowers: [(row: Int, col: Int, type: TowerType)] = [],
+         abilitiesEnabled: Bool = true) {
         self.gridLayout = gridLayout
         self.dronePaths = dronePaths
         self.waves = waves
@@ -308,6 +310,7 @@ struct LevelDefinition {
         self.instantConveyor = instantConveyor
         self.infiniteLives = infiniteLives
         self.prePlacedTowers = prePlacedTowers
+        self.abilitiesEnabled = abilitiesEnabled
     }
 
     // 0 = ground, 1 = highGround (+range), 2 = blocked, 3 = HQ, 5 = concealed (HARM-immune)
@@ -409,19 +412,39 @@ struct LevelDefinition {
     private static var sharedPaths: [DronePathDefinition] { level1.dronePaths }
     private static var sharedLayout: [[Int]] { level1.gridLayout }
 
-    // MARK: - Campaign Level 1: First Contact (4 waves — ZU only, Shaheds)
+    // Clean tutorial layout: no HARM-only concealment tiles, 3 symmetric high-ground positions
+    private static let tutorialLayout: [[Int]] = [
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 0, 0, 0, 0, 0, 0, 1, 0],  // twin flank high ground
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],  // central high ground
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+    ]
+
+    // MARK: - Campaign Level 1: First Contact (3 tight waves — ZU only, Shaheds, PvZ-style onboarding)
     static let campaignLevel1: LevelDefinition = {
         let w: [WaveDefinition] = [
-            .campaign(drones: 0, speed: 55, interval: 1.2, batch: 2, health: 1, shahed: 32),
-            .campaign(drones: 0, speed: 58, interval: 1.0, batch: 2, health: 1, shahed: 78, shahedFormation: .chevron),
-            .campaign(drones: 0, speed: 61, interval: 0.9, batch: 3, health: 1, shahed: 90, shahedFormation: .triangle),
-            .campaign(drones: 0, speed: 64, interval: 0.8, batch: 3, health: 2, shahed: 384, shahedFormation: .tripleTriangle),
+            .campaign(drones: 0, speed: 58, interval: 0.85, batch: 2, health: 1, shahed: 12),
+            .campaign(drones: 0, speed: 62, interval: 0.75, batch: 2, health: 1, shahed: 24, shahedFormation: .chevron),
+            .campaign(drones: 0, speed: 66, interval: 0.70, batch: 3, health: 2, shahed: 54, shahedFormation: .triangle),
         ]
-        return LevelDefinition(gridLayout: sharedLayout, dronePaths: sharedPaths,
-                               waves: w, startingResources: 300,
-                               availableTowers: [.autocannon, .oilRefinery],
+        return LevelDefinition(gridLayout: tutorialLayout, dronePaths: sharedPaths,
+                               waves: w, startingResources: 150,
+                               availableTowers: [.autocannon],
                                settlementCount: 0,
-                               guaranteedTowers: [.autocannon, .autocannon, .autocannon])
+                               guaranteedTowers: [.autocannon, .autocannon],
+                               abilitiesEnabled: false)
     }()
 
     // MARK: - Campaign Level 2: Night Alarm (5 waves — ZU + RLS, night drones)

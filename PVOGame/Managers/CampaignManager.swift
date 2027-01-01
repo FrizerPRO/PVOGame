@@ -32,8 +32,8 @@ class CampaignManager {
         CampaignLevel(
             id: "first_contact",
             name: "First Contact",
-            subtitle: "4 waves — tutorial",
-            waveCount: 4,
+            subtitle: "3 waves — tutorial",
+            waveCount: 3,
             definition: LevelDefinition.campaignLevel1,
             requiredLevel: nil
         ),

@@ -111,6 +111,7 @@ class InPlaySKScene: SKScene {
 
     // Grid visuals
     var gridLayer: SKNode?
+    var concealedLayer: SKNode?
     var droneLayer: SKNode?
     var shadowLayer: SKNode?
 
@@ -225,14 +226,21 @@ class InPlaySKScene: SKScene {
         gridMap.loadLevel(selectedLevel)
     }
 
-    private func setupGridVisuals() {
+    func setupGridVisuals() {
+        gridLayer?.removeFromParent()
+        concealedLayer?.removeFromParent()
+
         let layer = SKNode()
         layer.zPosition = 1
         addChild(layer)
         gridLayer = layer
 
-        let cellSize = gridMap.cellSize
+        let concealed = SKNode()
+        concealed.zPosition = 40
+        addChild(concealed)
+        concealedLayer = concealed
 
+        let cellSize = gridMap.cellSize
         let tileSize = cellSize
 
         for row in 0..<gridMap.rows {
@@ -263,24 +271,24 @@ class InPlaySKScene: SKScene {
                    let overlayTex = Self.textureForTerrain(.concealed) {
                     let overlay = SKSpriteNode(texture: overlayTex, size: tileSize)
                     overlay.position = pos
-                    overlay.zPosition = 40
-                    addChild(overlay)
+                    concealed.addChild(overlay)
                 }
-
             }
         }
 
-        // Shadow layer for drone shadows
-        let shadows = SKNode()
-        shadows.zPosition = 5
-        addChild(shadows)
-        shadowLayer = shadows
+        if shadowLayer == nil {
+            let shadows = SKNode()
+            shadows.zPosition = 5
+            addChild(shadows)
+            shadowLayer = shadows
+        }
 
-        // Drone layer
-        let drones = SKNode()
-        drones.zPosition = 61
-        addChild(drones)
-        droneLayer = drones
+        if droneLayer == nil {
+            let drones = SKNode()
+            drones.zPosition = 61
+            addChild(drones)
+            droneLayer = drones
+        }
     }
 
     private static var terrainTextureCache: [CellTerrain: SKTexture?] = [:]

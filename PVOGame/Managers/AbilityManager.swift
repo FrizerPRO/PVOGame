@@ -13,7 +13,7 @@ class AbilityManager {
     private weak var scene: InPlaySKScene?
     var activeTargetAbility: AbilityButton.AbilityType?
 
-    func setup(in scene: InPlaySKScene) {
+    func setup(in scene: InPlaySKScene, includeReload: Bool = true) {
         self.scene = scene
         let btnSize = Constants.Abilities.abilityButtonSize
         let spacing: CGFloat = 16
@@ -21,20 +21,26 @@ class AbilityManager {
 
         // Horizontal row floating over the bottom HQ edge, above the conveyor belt
         let yPos: CGFloat = safeBottom + 98
-        let totalWidth = btnSize * 3 + spacing * 2
-        let startX = scene.frame.width - totalWidth / 2 - 12  // right-aligned group
+        let buttonCount = includeReload ? 3 : 2
+        let totalWidth = btnSize * CGFloat(buttonCount) + spacing * CGFloat(buttonCount - 1)
+        let firstX = scene.frame.width - totalWidth - 12 + btnSize / 2
 
-        let fighter = AbilityButton(type: .fighter, position: CGPoint(x: startX - (btnSize + spacing), y: yPos))
-        let barrage = AbilityButton(type: .barrage, position: CGPoint(x: startX, y: yPos))
-        let reload = AbilityButton(type: .reload, position: CGPoint(x: startX + (btnSize + spacing), y: yPos))
+        let fighter = AbilityButton(type: .fighter, position: CGPoint(x: firstX, y: yPos))
+        let barrage = AbilityButton(type: .barrage, position: CGPoint(x: firstX + (btnSize + spacing), y: yPos))
 
         scene.addChild(fighter)
         scene.addChild(barrage)
-        scene.addChild(reload)
 
         fighterButton = fighter
         barrageButton = barrage
-        reloadButton = reload
+
+        if includeReload {
+            let reload = AbilityButton(type: .reload, position: CGPoint(x: firstX + (btnSize + spacing) * 2, y: yPos))
+            scene.addChild(reload)
+            reloadButton = reload
+        } else {
+            reloadButton = nil
+        }
     }
 
     func removeButtons() {

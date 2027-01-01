@@ -508,8 +508,9 @@ extension InPlaySKScene {
 
         lives = Constants.TowerDefense.hqLives
 
-        // Reload grid with selected level
+        // Reload grid with selected level and refresh terrain tiles
         gridMap.loadLevel(selectedLevel)
+        setupGridVisuals()
 
         // Generate and place settlements
         settlementManager?.removeAll()
@@ -551,9 +552,12 @@ extension InPlaySKScene {
         speedButton?.isHidden = false
         settingsButton?.isHidden = false
 
-        // Setup ability buttons
+        // Setup ability buttons only for levels that enable them
         abilityManager.removeButtons()
-        abilityManager.setup(in: self)
+        if selectedLevel.abilitiesEnabled {
+            let hasRocketTowers = selectedLevel.availableTowers.contains { $0.magazineCapacity != nil }
+            abilityManager.setup(in: self, includeReload: hasRocketTowers)
+        }
 
         gameSpeed = 1.0
         speedLabel?.text = "\u{25B6}"

@@ -928,4 +928,33 @@ final class PVOGameTests: XCTestCase {
         XCTAssertTrue(skView?.scene is InPlaySKScene)
         XCTAssertEqual(skView?.scene?.size, CGSize(width: 390, height: 844))
     }
+
+    func testCampaignLevel1FollowsTutorialDesignRules() {
+        let level = LevelDefinition.campaignLevel1
+        XCTAssertEqual(level.availableTowers, [.autocannon])
+        XCTAssertFalse(level.abilitiesEnabled)
+        XCTAssertEqual(level.waves.count, 3)
+        XCTAssertEqual(level.startingResources, 150)
+        let hasConcealed = level.gridLayout.flatMap { $0 }.contains(CellTerrain.concealed.rawValue)
+        XCTAssertFalse(hasConcealed)
+        XCTAssertEqual(CampaignManager.shared.levels.first?.waveCount, 3)
+    }
+
+    func testStartGameHidesUnusedAbilityButtons() {
+        let (scene, _) = makeScene()
+        scene.selectedLevel = LevelDefinition.campaignLevel1
+        scene.startGame()
+
+        XCTAssertNil(scene.abilityManager.fighterButton)
+        XCTAssertNil(scene.abilityManager.barrageButton)
+        XCTAssertNil(scene.abilityManager.reloadButton)
+
+        // Level 2 has no rocket towers: fighter and barrage show, reload stays hidden
+        scene.selectedLevel = LevelDefinition.campaignLevel2
+        scene.startGame()
+
+        XCTAssertNotNil(scene.abilityManager.fighterButton)
+        XCTAssertNotNil(scene.abilityManager.barrageButton)
+        XCTAssertNil(scene.abilityManager.reloadButton)
+    }
 }
