@@ -962,7 +962,7 @@ final class PVOGameTests: XCTestCase {
         XCTAssertEqual(level.availableTowers, [.autocannon])
         XCTAssertFalse(level.abilitiesEnabled)
         XCTAssertEqual(level.waves.count, 3)
-        XCTAssertEqual(level.startingResources, 150)
+        XCTAssertEqual(level.startingResources, 200)
         let hasConcealed = level.gridLayout.flatMap { $0 }.contains(CellTerrain.concealed.rawValue)
         XCTAssertFalse(hasConcealed)
         XCTAssertEqual(CampaignManager.shared.levels.first?.waveCount, 3)

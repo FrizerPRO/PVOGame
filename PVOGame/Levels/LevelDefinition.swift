@@ -440,7 +440,7 @@ struct LevelDefinition {
             .campaign(drones: 0, speed: 66, interval: 0.70, batch: 3, health: 2, shahed: 54, shahedFormation: .triangle),
         ]
         return LevelDefinition(gridLayout: tutorialLayout, dronePaths: sharedPaths,
-                               waves: w, startingResources: 150,
+                               waves: w, startingResources: 200,
                                availableTowers: [.autocannon],
                                settlementCount: 0,
                                guaranteedTowers: [.autocannon, .autocannon],
