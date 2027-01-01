@@ -963,7 +963,7 @@ final class PVOGameTests: XCTestCase {
         XCTAssertFalse(level.abilitiesEnabled)
         XCTAssertEqual(level.waves.count, 3)
         XCTAssertEqual(level.startingResources, 200)
-        XCTAssertEqual(level.waveCompletionBonus, 55)
+        XCTAssertEqual(level.waveCompletionBonus, 65)
         XCTAssertEqual(Constants.Shahed.hqDamage, 2)
         let wave1MaxDP = level.waves[0].shahedCount * Constants.Shahed.reward + level.waveCompletionBonus
         XCTAssertGreaterThanOrEqual(wave1MaxDP, TowerType.autocannon.cost)
