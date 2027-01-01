@@ -439,7 +439,7 @@ struct LevelDefinition {
     static let campaignLevel1: LevelDefinition = {
         let w: [WaveDefinition] = [
             .campaign(drones: 0, speed: 58, interval: 0.85, batch: 2, health: 2, shahed: 12),
-            .campaign(drones: 0, speed: 62, interval: 0.75, batch: 2, health: 2, shahed: 28, shahedFormation: .chevron),
+            .campaign(drones: 0, speed: 62, interval: 0.75, batch: 2, health: 2, shahed: 24, shahedFormation: .chevron),
             .campaign(drones: 0, speed: 66, interval: 0.65, batch: 3, health: 3, shahed: 60, shahedFormation: .triangle),
         ]
         return LevelDefinition(gridLayout: tutorialLayout, dronePaths: sharedPaths,
@@ -448,7 +448,7 @@ struct LevelDefinition {
                                settlementCount: 0,
                                guaranteedTowers: [.autocannon, .autocannon],
                                abilitiesEnabled: false,
-                               waveCompletionBonus: 30)
+                               waveCompletionBonus: 55)
     }()
 
     // MARK: - Campaign Level 2: Night Alarm (5 waves — ZU + RLS, night drones)
