@@ -207,8 +207,8 @@ class InPlaySKScene: SKScene {
     private func setupGrid() {
         let cols = Constants.TowerDefense.gridCols
         let rows = Constants.TowerDefense.gridRows
-        let paletteHeight: CGFloat = 130 + safeBottom  // Palette + ability bar at bottom
-        let hudHeight: CGFloat = 80 + safeTop          // HUD area at top
+        let paletteHeight: CGFloat = 70 + safeBottom   // Conveyor belt above home indicator
+        let hudHeight: CGFloat = 64 + safeTop          // Top HUD below notch / Dynamic Island
         let cellWidth = frame.width / CGFloat(cols)
         let cellHeight = (frame.height - paletteHeight - hudHeight) / CGFloat(rows)
         let cellSize = min(cellWidth, cellHeight)

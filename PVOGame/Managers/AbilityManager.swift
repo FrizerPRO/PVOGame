@@ -19,8 +19,8 @@ class AbilityManager {
         let spacing: CGFloat = 16
         let safeBottom: CGFloat = scene.safeBottom
 
-        // Horizontal row above the tower palette (palette is at safeBottom + 42)
-        let yPos: CGFloat = safeBottom + 95
+        // Horizontal row floating over the bottom HQ edge, above the conveyor belt
+        let yPos: CGFloat = safeBottom + 98
         let totalWidth = btnSize * 3 + spacing * 2
         let startX = scene.frame.width - totalWidth / 2 - 12  // right-aligned group
 

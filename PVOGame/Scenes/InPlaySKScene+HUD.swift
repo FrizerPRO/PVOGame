@@ -16,7 +16,7 @@ extension InPlaySKScene {
 
         let fontSize = Constants.GameBalance.hudFontSize
         let fontName = Constants.GameBalance.hudFontName
-        let yPos = frame.height - safeTop - 22
+        let yPos = frame.height - safeTop - 16
 
         let rLabel = SKLabelNode(fontNamed: fontName)
         rLabel.fontSize = fontSize
@@ -44,8 +44,8 @@ extension InPlaySKScene {
 
         // Start Wave button
         let btnWidth: CGFloat = 240
-        let btnHeight: CGFloat = 36
-        let controlsY = yPos - 34
+        let btnHeight: CGFloat = 34
+        let controlsY = yPos - 27
         let btn = SKSpriteNode(color: UIColor.systemGreen.withAlphaComponent(0.8), size: CGSize(width: btnWidth, height: btnHeight))
         btn.position = CGPoint(x: frame.width / 2, y: controlsY)
         btn.zPosition = 96
@@ -126,7 +126,7 @@ extension InPlaySKScene {
         label.fontColor = .green
         label.horizontalAlignmentMode = .left
         label.verticalAlignmentMode = .top
-        label.position = CGPoint(x: 8, y: frame.height - (safeTop + 85))
+        label.position = CGPoint(x: 8, y: frame.height - (safeTop + 68))
         label.zPosition = 200
         label.alpha = 0.8
         addChild(label)
@@ -159,7 +159,7 @@ extension InPlaySKScene {
         label.fontColor = .yellow
         label.horizontalAlignmentMode = .right
         label.verticalAlignmentMode = .top
-        label.position = CGPoint(x: frame.width - 8, y: frame.height - (safeTop + 85))
+        label.position = CGPoint(x: frame.width - 8, y: frame.height - (safeTop + 68))
         label.zPosition = 200
         label.alpha = 0.85
         addChild(label)

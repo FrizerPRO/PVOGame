@@ -58,8 +58,8 @@ class Constants{
         static let gunPanelTopInset: CGFloat = 100
         static let gunPanelHeight: CGFloat = 195
         static let gunCellSize = CGSize(width: 300, height: 170)
-        static let settingsButtonSize = CGSize(width: 40, height: 40)
-        static let settingsButtonInsets = CGPoint(x: 20, y: 36)
+        static let settingsButtonSize = CGSize(width: 36, height: 36)
+        static let settingsButtonInsets = CGPoint(x: 16, y: 24)
         static let settingsMenuWidthRatio: CGFloat = 0.75
         static let settingsMenuHeight: CGFloat = 270
         static let defaultLives = 10

@@ -72,7 +72,7 @@ class ConveyorBeltManager {
         let totalWidth = CGFloat(slotCount) * slotSize
             + CGFloat(slotCount - 1) * spacing
         let startX = (scene.frame.width - totalWidth) / 2 + slotSize / 2
-        let yPos: CGFloat = safeBottom + 42
+        let yPos: CGFloat = safeBottom + 36
 
         slotNodes.removeAll()
         cardNodes = Array(repeating: nil, count: slotCount)
