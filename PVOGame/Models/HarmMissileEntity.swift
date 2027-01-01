@@ -209,31 +209,8 @@ final class HarmMissileEntity: AttackDroneEntity {
     }
 
     override func didHit() {
-        isHit = true
-
-        let physicBody = component(ofType: GeometryComponent.self)?.geometryNode.physicsBody
-        physicBody?.contactTestBitMask = 0
-        physicBody?.categoryBitMask = 0
-
-        // Orange explosion flash
-        if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
-            let flash = SKShapeNode(circleOfRadius: 12)
-            flash.fillColor = .orange
-            flash.strokeColor = .clear
-            flash.position = spriteNode.position
-            flash.zPosition = (spriteNode.scene as? InPlaySKScene)?.isNightWave == true ? Constants.NightWave.nightEffectZPosition : 55
-            flash.alpha = 0.9
-            spriteNode.scene?.addChild(flash)
-
-            let expand = SKAction.scale(to: 2.5, duration: 0.2)
-            let fade = SKAction.fadeOut(withDuration: 0.2)
-            flash.run(SKAction.sequence([SKAction.group([expand, fade]), SKAction.removeFromParent()]))
-
-            spriteNode.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.1),
-                SKAction.run { [weak self] in self?.removeFromParent() }
-            ]))
-        }
+        enterDestroyedState()
+        scheduleSilentRemovalAfterHit()
     }
 
     override func reachedDestination() {

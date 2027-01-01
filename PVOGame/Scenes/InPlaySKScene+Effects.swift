@@ -25,6 +25,20 @@ enum InvalidPlacementReason {
     case offGrid
 }
 
+private struct DroneDeathVFXProfile {
+    let smokeCount: Int
+    let debrisCount: Int
+    let sparkCount: Int
+    let smokeBaseSize: CGFloat
+    let smokeScale: CGFloat
+    let smokeAlpha: CGFloat
+    let debrisDistance: ClosedRange<CGFloat>
+    let sparkDistance: ClosedRange<CGFloat>
+    let groundMarkDiameter: CGFloat
+    let groundMarkAlpha: CGFloat
+    let sparkColor: UIColor
+}
+
 enum ExplosionAssets {
     /// Soft radial gradient: opaque white at center, fading to fully
     /// transparent at 75 % of the sprite radius. The remaining 25 % border
@@ -134,22 +148,264 @@ extension InPlaySKScene {
         ]))
     }
 
-    // MARK: - Drone Wreckage
+    // MARK: - Drone Death VFX
 
     func spawnWreckage(at position: CGPoint, rotation: CGFloat, size: CGSize) {
-        let wreck = SKSpriteNode(color: UIColor(white: 0.2, alpha: 0.8), size: CGSize(width: size.width * 0.6, height: size.height * 0.6))
-        wreck.position = position
-        wreck.zRotation = rotation + CGFloat.random(in: -0.3...0.3)
-        wreck.zPosition = 8 // just above ground
-        wreck.alpha = 0.7
-        addChild(wreck)
+        let diameter = max(size.width, size.height) * 0.9
+        spawnSoftGroundScorch(at: position, diameter: diameter, alpha: 0.10)
+    }
 
-        // Fade out over 4 seconds
-        wreck.run(SKAction.sequence([
-            SKAction.wait(forDuration: 2.0),
-            SKAction.fadeOut(withDuration: 2.0),
+    func spawnDroneDeathVFX(at position: CGPoint, rotation: CGFloat, size: CGSize, for drone: AttackDroneEntity) {
+        let profile = Self.deathVFXProfile(for: drone)
+
+        spawnKillExplosion(at: position, for: drone)
+        if profile.groundMarkDiameter > 0 {
+            spawnSoftGroundScorch(
+                at: position,
+                diameter: profile.groundMarkDiameter,
+                alpha: profile.groundMarkAlpha
+            )
+        }
+        spawnDroneDeathSmoke(at: position, profile: profile)
+        spawnDroneDeathSparks(at: position, profile: profile)
+        spawnDroneDebris(at: position, rotation: rotation, size: size, profile: profile)
+    }
+
+    private static func deathVFXProfile(for drone: AttackDroneEntity) -> DroneDeathVFXProfile {
+        if drone is SwarmDroneEntity {
+            return DroneDeathVFXProfile(
+                smokeCount: 1,
+                debrisCount: 0,
+                sparkCount: 2,
+                smokeBaseSize: 7,
+                smokeScale: 1.5,
+                smokeAlpha: 0.20,
+                debrisDistance: 6...10,
+                sparkDistance: 8...18,
+                groundMarkDiameter: 0,
+                groundMarkAlpha: 0,
+                sparkColor: UIColor(red: 1.0, green: 0.78, blue: 0.30, alpha: 1.0)
+            )
+        }
+
+        if drone is HeavyDroneEntity || drone is CruiseMissileEntity {
+            return DroneDeathVFXProfile(
+                smokeCount: 5,
+                debrisCount: 8,
+                sparkCount: 9,
+                smokeBaseSize: 16,
+                smokeScale: 3.4,
+                smokeAlpha: 0.38,
+                debrisDistance: 28...74,
+                sparkDistance: 34...82,
+                groundMarkDiameter: 56,
+                groundMarkAlpha: 0.20,
+                sparkColor: UIColor(red: 1.0, green: 0.58, blue: 0.14, alpha: 1.0)
+            )
+        }
+
+        if drone is ShahedDroneEntity
+            || drone is OrlanDroneEntity
+            || drone is EWDroneEntity
+            || drone is EnemyMissileEntity
+            || drone is MineLayerDroneEntity {
+            let color = drone is EWDroneEntity
+                ? UIColor(red: 0.95, green: 0.38, blue: 1.0, alpha: 1.0)
+                : UIColor(red: 1.0, green: 0.64, blue: 0.18, alpha: 1.0)
+            return DroneDeathVFXProfile(
+                smokeCount: 3,
+                debrisCount: 5,
+                sparkCount: 5,
+                smokeBaseSize: 12,
+                smokeScale: 2.5,
+                smokeAlpha: 0.32,
+                debrisDistance: 18...48,
+                sparkDistance: 24...56,
+                groundMarkDiameter: 36,
+                groundMarkAlpha: 0.16,
+                sparkColor: color
+            )
+        }
+
+        if drone is KamikazeDroneEntity
+            || drone is LancetDroneEntity
+            || drone is HarmMissileEntity {
+            return DroneDeathVFXProfile(
+                smokeCount: 2,
+                debrisCount: 2,
+                sparkCount: 3,
+                smokeBaseSize: 9,
+                smokeScale: 2.0,
+                smokeAlpha: 0.26,
+                debrisDistance: 12...30,
+                sparkDistance: 16...38,
+                groundMarkDiameter: 24,
+                groundMarkAlpha: 0.12,
+                sparkColor: UIColor(red: 1.0, green: 0.70, blue: 0.20, alpha: 1.0)
+            )
+        }
+
+        return DroneDeathVFXProfile(
+            smokeCount: 1,
+            debrisCount: 1,
+            sparkCount: 2,
+            smokeBaseSize: 8,
+            smokeScale: 1.7,
+            smokeAlpha: 0.22,
+            debrisDistance: 8...20,
+            sparkDistance: 10...28,
+            groundMarkDiameter: 18,
+            groundMarkAlpha: 0.09,
+            sparkColor: UIColor(red: 1.0, green: 0.76, blue: 0.26, alpha: 1.0)
+        )
+    }
+
+    private func spawnSoftGroundScorch(at position: CGPoint, diameter: CGFloat, alpha: CGFloat) {
+        let mark = SKSpriteNode(texture: ExplosionAssets.puffTexture)
+        mark.position = position
+        mark.zPosition = 8
+        mark.size = CGSize(width: diameter, height: diameter * CGFloat.random(in: 0.58...0.74))
+        mark.zRotation = CGFloat.random(in: 0...(2 * .pi))
+        mark.color = UIColor(red: 0.10, green: 0.095, blue: 0.08, alpha: 1)
+        mark.colorBlendFactor = 1.0
+        mark.alpha = alpha
+        mark.blendMode = .alpha
+        addChild(mark)
+
+        mark.run(SKAction.sequence([
+            SKAction.wait(forDuration: 0.55),
+            SKAction.group([
+                SKAction.fadeOut(withDuration: 1.35),
+                SKAction.scale(to: 1.18, duration: 1.35)
+            ]),
             SKAction.removeFromParent()
         ]))
+    }
+
+    private func spawnDroneDeathSmoke(at position: CGPoint, profile: DroneDeathVFXProfile) {
+        guard profile.smokeCount > 0 else { return }
+        let texture = AnimationTextureCache.shared.smokePuffGray
+            ?? AnimationTextureCache.shared.smokePuff
+            ?? ExplosionAssets.puffTexture
+        let zPos = isNightWave ? Constants.NightWave.nightEffectZPosition : Constants.Explosion.zPosition
+
+        for index in 0..<profile.smokeCount {
+            let puff = acquireSmokePuff()
+            puff.texture = texture
+            let size = profile.smokeBaseSize * CGFloat.random(in: 0.82...1.22)
+            puff.size = CGSize(width: size, height: size)
+            puff.position = CGPoint(
+                x: position.x + CGFloat.random(in: -6...6),
+                y: position.y + CGFloat.random(in: -4...5)
+            )
+            puff.zPosition = zPos - 0.25 + CGFloat(index) * 0.01
+            puff.color = UIColor(white: CGFloat.random(in: 0.30...0.52), alpha: 1.0)
+            puff.colorBlendFactor = 0.75
+            puff.alpha = isNightWave ? min(profile.smokeAlpha * 0.75, 0.35) : profile.smokeAlpha
+            puff.blendMode = .alpha
+            addChild(puff)
+
+            let duration = TimeInterval(CGFloat.random(in: 0.46...0.72))
+            let move = SKAction.moveBy(
+                x: CGFloat.random(in: -10...10),
+                y: CGFloat.random(in: 8...24),
+                duration: duration
+            )
+            move.timingMode = .easeOut
+            puff.run(SKAction.sequence([
+                SKAction.group([
+                    move,
+                    SKAction.scale(to: profile.smokeScale * CGFloat.random(in: 0.86...1.14), duration: duration),
+                    SKAction.fadeOut(withDuration: duration)
+                ]),
+                SKAction.run { [weak self, weak puff] in
+                    guard let self, let puff else { return }
+                    self.releaseSmokePuff(puff)
+                }
+            ]))
+        }
+    }
+
+    private func spawnDroneDeathSparks(at position: CGPoint, profile: DroneDeathVFXProfile) {
+        guard profile.sparkCount > 0 else { return }
+        let zPos = (isNightWave ? Constants.NightWave.nightEffectZPosition : Constants.Explosion.zPosition) + 0.4
+
+        for _ in 0..<profile.sparkCount {
+            let angle = CGFloat.random(in: 0...(2 * .pi))
+            let spark = SKSpriteNode(texture: TowerTargetingComponent.poolTracerTexture)
+            spark.size = CGSize(width: CGFloat.random(in: 1.1...1.8), height: CGFloat.random(in: 7...15))
+            spark.position = position
+            spark.zPosition = zPos
+            spark.zRotation = angle - .pi / 2
+            spark.color = profile.sparkColor
+            spark.colorBlendFactor = 1.0
+            spark.alpha = isNightWave ? 0.95 : 0.82
+            spark.blendMode = .add
+            addChild(spark)
+
+            let travel = CGFloat.random(in: profile.sparkDistance)
+            let duration = TimeInterval(CGFloat.random(in: 0.13...0.20))
+            let move = SKAction.moveBy(x: cos(angle) * travel, y: sin(angle) * travel, duration: duration)
+            move.timingMode = .easeOut
+            spark.run(SKAction.sequence([
+                SKAction.group([
+                    move,
+                    SKAction.fadeOut(withDuration: duration),
+                    SKAction.scaleY(to: 0.25, duration: duration)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
+    }
+
+    private func spawnDroneDebris(at position: CGPoint, rotation: CGFloat, size: CGSize, profile: DroneDeathVFXProfile) {
+        guard profile.debrisCount > 0 else { return }
+        let zPos = (isNightWave ? Constants.NightWave.nightEffectZPosition : Constants.Explosion.zPosition) + 0.2
+        let baseShardSize = max(3, min(max(size.width, size.height) * 0.16, 9))
+
+        for _ in 0..<profile.debrisCount {
+            let shardSize = baseShardSize * CGFloat.random(in: 0.65...1.28)
+            let shard = SKShapeNode(path: Self.makeDroneShardPath(size: shardSize))
+            shard.position = position
+            shard.zPosition = zPos
+            shard.zRotation = rotation + CGFloat.random(in: -1.2...1.2)
+            shard.fillColor = UIColor(white: CGFloat.random(in: 0.13...0.34), alpha: 0.92)
+            shard.strokeColor = UIColor(white: 0.04, alpha: 0.45)
+            shard.lineWidth = 0.45
+            shard.alpha = 0.94
+            addChild(shard)
+
+            let angle = CGFloat.random(in: 0...(2 * .pi))
+            let travel = CGFloat.random(in: profile.debrisDistance)
+            let duration = TimeInterval(CGFloat.random(in: 0.30...0.52))
+            let move = SKAction.moveBy(
+                x: cos(angle) * travel,
+                y: sin(angle) * travel - CGFloat.random(in: 6...18),
+                duration: duration
+            )
+            move.timingMode = .easeOut
+            let rotate = SKAction.rotate(byAngle: CGFloat.random(in: -2.6...2.6), duration: duration)
+            shard.run(SKAction.sequence([
+                SKAction.group([move, rotate]),
+                SKAction.wait(forDuration: TimeInterval(CGFloat.random(in: 0.16...0.34))),
+                SKAction.group([
+                    SKAction.fadeOut(withDuration: 0.55),
+                    SKAction.scale(to: 0.65, duration: 0.55)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
+    }
+
+    private static func makeDroneShardPath(size: CGFloat) -> CGPath {
+        let half = size / 2
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: -half, y: -half * 0.35))
+        path.addLine(to: CGPoint(x: half * 0.82, y: -half * 0.18))
+        path.addLine(to: CGPoint(x: half * 0.26, y: half))
+        path.addLine(to: CGPoint(x: -half * 0.70, y: half * 0.40))
+        path.closeSubpath()
+        return path
     }
 
     // MARK: - Kill Explosion FX

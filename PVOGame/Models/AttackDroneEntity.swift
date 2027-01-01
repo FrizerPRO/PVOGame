@@ -497,6 +497,7 @@ public class AttackDroneEntity: GKEntity, FlyingProjectile{
         if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
             spriteNode.position = CGPoint(x: CGFloat(startPosition.x), y: CGFloat(startPosition.y))
             spriteNode.zRotation = 0
+            spriteNode.alpha = 1.0
         }
         if let physicsBody = component(ofType: GeometryComponent.self)?.geometryNode.physicsBody {
             physicsBody.affectedByGravity = false
@@ -508,7 +509,7 @@ public class AttackDroneEntity: GKEntity, FlyingProjectile{
         }
     }
 
-    public func didHit(){
+    func enterDestroyedState() {
         isHit = true
         clearDamageVisuals()
         component(ofType: FlyingProjectileComponent.self)?.behavior?.removeAllGoals()
@@ -519,55 +520,28 @@ public class AttackDroneEntity: GKEntity, FlyingProjectile{
         physicBody?.contactTestBitMask = 0
         physicBody?.categoryBitMask = 0
 
-        // Animate fall + fade, then remove
         if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
-            let scene = spriteNode.scene as? InPlaySKScene
-            let nightMode = scene?.isNightWave == true
+            spriteNode.removeAllActions()
+            spriteNode.alpha = 0
+        }
+    }
 
-            // Animated explosion if sprite sheet available, otherwise orange flash
-            let textures = AnimationTextureCache.shared.smallExplosion
-            if !textures.isEmpty, let scene {
-                let node = scene.acquireExplosionNode()
-                node.texture = textures[0]
-                node.size = CGSize(width: 20, height: 20)
-                node.color = .white; node.colorBlendFactor = 0
-                node.position = spriteNode.position
-                node.zPosition = nightMode ? Constants.NightWave.nightEffectZPosition : 55
-                node.alpha = 1.0; node.setScale(1.0)
-                scene.addChild(node)
-                node.run(SKAction.sequence([
-                    SKAction.animate(with: textures, timePerFrame: 0.05, resize: false, restore: false),
-                    SKAction.run { [weak scene, weak node] in
-                        guard let scene, let node else { return }
-                        scene.releaseExplosionNode(node)
-                    }
-                ]))
-            } else {
-                let flash = SKShapeNode(circleOfRadius: 5)
-                flash.fillColor = .orange
-                flash.strokeColor = .clear
-                flash.position = spriteNode.position
-                flash.zPosition = nightMode ? Constants.NightWave.nightEffectZPosition : 55
-                flash.alpha = 0.9
-                spriteNode.scene?.addChild(flash)
-                flash.run(SKAction.sequence([
-                    SKAction.group([
-                        SKAction.scale(to: 2.0, duration: 0.15),
-                        SKAction.fadeOut(withDuration: 0.15)
-                    ]),
-                    SKAction.removeFromParent()
-                ]))
-            }
-
-            let spin = SKAction.rotate(byAngle: .pi * 2, duration: 0.6)
-            let fall = SKAction.moveBy(x: 0, y: -120, duration: 0.6)
-            fall.timingMode = .easeIn
-            let fade = SKAction.fadeOut(withDuration: 0.6)
-            let group = SKAction.group([spin, fall, fade])
-            spriteNode.run(group) { [weak self] in
+    func scheduleSilentRemovalAfterHit(delay: TimeInterval = 0.02) {
+        guard let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode else {
+            removeFromParent()
+            return
+        }
+        spriteNode.run(SKAction.sequence([
+            SKAction.wait(forDuration: delay),
+            SKAction.run { [weak self] in
                 self?.removeFromParent()
             }
-        }
+        ]), withKey: "silentDeathCleanup")
+    }
+
+    public func didHit(){
+        enterDestroyedState()
+        scheduleSilentRemovalAfterHit()
     }
 
     /// Adds blinking navigation lights to fixed-wing drones.

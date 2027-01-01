@@ -312,43 +312,38 @@ struct LevelDefinition {
 
     // 0 = ground, 1 = highGround (+range), 2 = blocked, 3 = HQ, 5 = concealed (HARM-immune)
     static let level1: LevelDefinition = {
-        // 16 rows x 10 cols, portrait orientation
+        // 12 rows x 8 cols, portrait orientation
         // Terrain zones replace the old flight path
         let layout: [[Int]] = [
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],  // row 0 (top)
-            [0, 1, 0, 0, 0, 0, 0, 0, 1, 0],  // high ground on flanks
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 1, 0, 0, 0, 0, 0, 0, 0, 0],  // high ground left
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 1, 0],  // high ground right
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0, 1, 0],  // high ground right
-            [0, 0, 5, 0, 0, 0, 0, 0, 0, 0],  // concealed near HQ
-            [0, 0, 0, 0, 0, 0, 0, 5, 0, 0],  // concealed near HQ
-            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],  // row 15 (bottom) — entire row is HQ
+            [0, 0, 0, 0, 0, 0, 0, 0],  // row 0 (top)
+            [0, 1, 0, 0, 0, 0, 1, 0],  // high ground on flanks
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 1, 0, 0, 0, 0, 0, 0],  // high ground left
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 1, 0],  // high ground right
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 0, 0, 0, 0, 0, 1, 0],  // high ground right
+            [0, 0, 5, 0, 0, 0, 0, 0],  // concealed near HQ
+            [0, 0, 0, 0, 0, 5, 0, 0],  // concealed near HQ
+            [3, 3, 3, 3, 3, 3, 3, 3],  // row 11 (bottom) — entire row is HQ
         ]
 
         let pathA = DronePathDefinition(
             gridWaypoints: [
-                .init(row: 0, col: 4),
-                .init(row: 2, col: 4),
+                .init(row: 0, col: 3),
+                .init(row: 2, col: 3),
                 .init(row: 3, col: 2),
-                .init(row: 5, col: 2),
-                .init(row: 6, col: 4),
-                .init(row: 6, col: 7),
-                .init(row: 8, col: 7),
-                .init(row: 9, col: 5),
-                .init(row: 9, col: 3),
+                .init(row: 4, col: 2),
+                .init(row: 5, col: 4),
+                .init(row: 5, col: 6),
+                .init(row: 6, col: 6),
+                .init(row: 7, col: 5),
+                .init(row: 7, col: 3),
+                .init(row: 8, col: 3),
+                .init(row: 9, col: 4),
+                .init(row: 10, col: 4),
                 .init(row: 11, col: 3),
-                .init(row: 12, col: 4),
-                .init(row: 13, col: 5),
-                .init(row: 14, col: 5),
-                .init(row: 15, col: 4),
             ],
             altitude: .low,
             spawnEdge: .top
@@ -356,20 +351,19 @@ struct LevelDefinition {
 
         let pathB = DronePathDefinition(
             gridWaypoints: [
-                .init(row: 0, col: 5),
-                .init(row: 2, col: 5),
+                .init(row: 0, col: 4),
+                .init(row: 2, col: 4),
                 .init(row: 3, col: 3),
-                .init(row: 5, col: 2),
-                .init(row: 6, col: 5),
-                .init(row: 6, col: 7),
-                .init(row: 8, col: 7),
-                .init(row: 9, col: 6),
+                .init(row: 4, col: 2),
+                .init(row: 5, col: 4),
+                .init(row: 5, col: 6),
+                .init(row: 6, col: 6),
+                .init(row: 7, col: 5),
+                .init(row: 7, col: 3),
+                .init(row: 8, col: 3),
                 .init(row: 9, col: 3),
-                .init(row: 11, col: 3),
-                .init(row: 12, col: 3),
-                .init(row: 13, col: 5),
-                .init(row: 14, col: 5),
-                .init(row: 15, col: 5),
+                .init(row: 10, col: 4),
+                .init(row: 11, col: 4),
             ],
             altitude: .low,
             spawnEdge: .top
@@ -377,19 +371,17 @@ struct LevelDefinition {
 
         let pathC = DronePathDefinition(
             gridWaypoints: [
-                .init(row: 0, col: 4),
-                .init(row: 1, col: 5),
+                .init(row: 0, col: 3),
+                .init(row: 1, col: 4),
                 .init(row: 3, col: 2),
-                .init(row: 4, col: 2),
-                .init(row: 6, col: 3),
-                .init(row: 6, col: 7),
-                .init(row: 7, col: 7),
+                .init(row: 4, col: 3),
+                .init(row: 5, col: 6),
+                .init(row: 6, col: 6),
+                .init(row: 7, col: 4),
+                .init(row: 8, col: 3),
                 .init(row: 9, col: 4),
-                .init(row: 10, col: 3),
-                .init(row: 12, col: 4),
-                .init(row: 12, col: 5),
-                .init(row: 14, col: 5),
-                .init(row: 15, col: 4),
+                .init(row: 10, col: 4),
+                .init(row: 11, col: 3),
             ],
             altitude: .low,
             spawnEdge: .top
@@ -635,11 +627,12 @@ struct LevelDefinition {
             gradWave(salvos: 20, perSalvo: 25, interval: 1.5, night: true),
             gradWave(salvos: 25, perSalvo: 30, interval: 1.2, night: true),
         ]
-        // Fill bottom 3 rows (12, 13, 14) with alternating S-300 and interceptors
+        // Fill the lower buildable rows with alternating S-300 and interceptors.
         var towers: [(row: Int, col: Int, type: TowerType)] = []
-        for row in 12...14 {
-            for col in 0...9 {
-                let type: TowerType = (row + col) % 2 == 0 ? .samLauncher : .interceptor
+        for row in 7...9 {
+            for col in 0..<Constants.TowerDefense.gridCols {
+                let lastCol = col == Constants.TowerDefense.gridCols - 1
+                let type: TowerType = lastCol || (row + col) % 2 == 0 ? .samLauncher : .interceptor
                 towers.append((row: row, col: col, type: type))
             }
         }
@@ -706,7 +699,7 @@ struct LevelDefinition {
             (row: 6, col: 4, type: .gepard),
             (row: 8, col: 6, type: .ewTower),
             (row: 10, col: 3, type: .ciws),
-            (row: 12, col: 6, type: .oilRefinery),
+            (row: 10, col: 5, type: .oilRefinery),
         ]
         return LevelDefinition(
             gridLayout: sharedLayout, dronePaths: sharedPaths,

@@ -101,19 +101,10 @@ final class SwarmDroneEntity: AttackDroneEntity {
     }
 
     override func didHit() {
-        isHit = true
+        enterDestroyedState()
         swarmCloud?.onDroneLost()
 
-        let physicBody = component(ofType: GeometryComponent.self)?.geometryNode.physicsBody
-        physicBody?.contactTestBitMask = 0
-        physicBody?.categoryBitMask = 0
-
-        if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
-            spriteNode.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.1),
-                SKAction.run { [weak self] in self?.removeFromParent() }
-            ]))
-        }
+        scheduleSilentRemovalAfterHit()
     }
 
     override func reachedDestination() {

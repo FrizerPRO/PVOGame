@@ -196,21 +196,8 @@ final class EnemyMissileEntity: AttackDroneEntity {
     }
 
     override func didHit() {
-        isHit = true
-
-        let physicBody = component(ofType: GeometryComponent.self)?.geometryNode.physicsBody
-        physicBody?.contactTestBitMask = 0
-        physicBody?.categoryBitMask = 0
-
-        // Explosion visuals are produced centrally by spawnKillExplosion (called
-        // from onDroneDestroyed) — it picks the tier (.medium for us) and plays
-        // the atlas animation. We just hide our own missile sprite here.
-        if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
-            spriteNode.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.1),
-                SKAction.run { [weak self] in self?.removeFromParent() }
-            ]))
-        }
+        enterDestroyedState()
+        scheduleSilentRemovalAfterHit()
     }
 
     override func reachedDestination() {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild PVOGame and relaunch it on the iPhone 17 Pro simulator.
+# Rebuild PVOGame and relaunch it on the iPhone 16e simulator.
 # Codex does not run Claude hooks automatically, so run this manually after
 # Swift, asset, or project-file edits when a simulator smoke test is useful.
 set -u
@@ -7,11 +7,11 @@ set -u
 PROJECT_DIR="/Users/frizer/Documents/Study/IOS/PVOGame"
 SCHEME="PVOGame"
 BUNDLE_ID="Dick.PVOGame"
-DEVICE_NAME="iPhone 17 Pro"
+DEVICE_NAME="iPhone 16e"
 
 cd "$PROJECT_DIR" || { echo "[ERROR] cannot cd to $PROJECT_DIR" >&2; exit 0; }
 
-# Prefer an already-booted iPhone 17 Pro; fall back to any iPhone 17 Pro.
+# Prefer an already-booted iPhone 16e; fall back to any iPhone 16e.
 SIM_ID=$(xcrun simctl list devices -j 2>/dev/null \
   | /usr/bin/python3 -c '
 import json, sys

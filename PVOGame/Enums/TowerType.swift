@@ -134,10 +134,47 @@ enum TowerType: String, CaseIterable {
 
     var magazineCapacity: Int? {
         switch self {
-        case .samLauncher: return 6
-        case .interceptor: return 8
+        case .samLauncher: return 4
+        case .interceptor: return 16
         case .pzrk: return 1
         default: return nil
+        }
+    }
+
+    var usesPhysicalRocketSilos: Bool {
+        switch self {
+        case .samLauncher, .interceptor:
+            return true
+        default:
+            return false
+        }
+    }
+
+    var rocketSiloLocalPositions: [CGPoint] {
+        switch self {
+        case .samLauncher:
+            return [
+                CGPoint(x: -7.0, y: 7.0),
+                CGPoint(x: 7.0, y: 7.0),
+                CGPoint(x: -7.0, y: -7.0),
+                CGPoint(x: 7.0, y: -7.0)
+            ]
+        case .interceptor:
+            let columns: [CGFloat] = [-10.3, -3.4, 3.4, 10.3]
+            let rows: [CGFloat] = [10.4, 3.5, -3.5, -10.4]
+            return rows.flatMap { y in
+                columns.map { x in CGPoint(x: x, y: y) }
+            }
+        default:
+            return []
+        }
+    }
+
+    var rocketSiloOverlayRadius: CGFloat {
+        switch self {
+        case .samLauncher: return 5.1
+        case .interceptor: return 2.65
+        default: return 0
         }
     }
 

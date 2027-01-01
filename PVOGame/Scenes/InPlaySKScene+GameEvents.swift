@@ -14,11 +14,18 @@ extension InPlaySKScene {
         guard currentPhase == .combat else { return }
         if let drone, !activeDrones.contains(drone) { return }
 
-        // Wreckage + screen shake for significant kills
+        let killPosition = drone?.component(ofType: SpriteComponent.self)?.spriteNode.position
+
+        // Death VFX is scene-owned so the live drone sprite can disappear
+        // immediately instead of fading/spinning as an intact aircraft.
         if let drone,
            let spriteNode = drone.component(ofType: SpriteComponent.self)?.spriteNode {
-            spawnWreckage(at: spriteNode.position, rotation: spriteNode.zRotation, size: spriteNode.size)
-            spawnKillExplosion(at: spriteNode.position, for: drone)
+            spawnDroneDeathVFX(
+                at: spriteNode.position,
+                rotation: spriteNode.zRotation,
+                size: spriteNode.size,
+                for: drone
+            )
             if drone is HeavyDroneEntity || drone is CruiseMissileEntity {
                 screenShake(intensity: 6, duration: 0.25)
             }
@@ -72,11 +79,14 @@ extension InPlaySKScene {
         economyManager.earn(resourceDelta)
 
         // Show reward label at kill position
-        if let pos = drone?.component(ofType: SpriteComponent.self)?.spriteNode.position {
+        if let pos = killPosition {
             showKillRewardLabel(resourceDelta, at: pos)
         }
 
         updateHUD()
+        if let drone {
+            removeEntity(drone)
+        }
     }
 
     func onDroneReachedHQ(drone: AttackDroneEntity? = nil) {
@@ -1269,7 +1279,7 @@ extension InPlaySKScene {
     func onTowerDisabledByHit(_ tower: TowerEntity, impactPosition: CGPoint) {
         switch tower.towerType {
         case .samLauncher, .interceptor, .pzrk:
-            triggerRocketTowerCookoff(from: tower)
+            triggerRocketTowerCookoff(from: tower, impactPosition: impactPosition)
         case .autocannon, .ciws, .gepard:
             triggerRotatingTurretBlowoff(on: tower)
         default:
@@ -1277,18 +1287,24 @@ extension InPlaySKScene {
         }
     }
 
-    private func triggerRocketTowerCookoff(from tower: TowerEntity) {
+    private func triggerRocketTowerCookoff(from tower: TowerEntity, impactPosition: CGPoint) {
         guard let stats = tower.stats,
-              let ammo = stats.magazineAmmo,
-              ammo > 0,
               let spec = cookoffRocketSpec(for: tower.towerType)
         else { return }
+        let loadedSlots = stats.loadedMagazineSlotIndices()
+        guard !loadedSlots.isEmpty else { return }
 
         stats.emptyMagazine()
+        tower.refreshMagazineVisuals()
         let sourcePosition = tower.worldPosition
+        let launchPoints = loadedSlots.map {
+            tower.rocketLaunchPoint(forMagazineSlot: $0) ?? sourcePosition
+        }
         let targetCandidates = cookoffFriendlyTargets(from: tower, range: spec.maxFlightDistance)
+        spawnRocketTowerCookoffPreblast(at: impactPosition)
+        let startDelay = Constants.GameBalance.disabledTowerCookoffPreIgnitionDelay
 
-        for index in 0..<ammo {
+        for (index, launchPoint) in launchPoints.enumerated() {
             let target: TowerEntity?
             if !targetCandidates.isEmpty &&
                 CGFloat.random(in: 0...1) < Constants.GameBalance.disabledTowerFriendlyFireChance {
@@ -1297,10 +1313,6 @@ extension InPlaySKScene {
                 target = nil
             }
 
-            let launchPoint = CGPoint(
-                x: sourcePosition.x + CGFloat.random(in: -8...8),
-                y: sourcePosition.y + CGFloat.random(in: -8...8)
-            )
             let targetPoint = target?.worldPosition
             let directionAngle: CGFloat
             if let targetPoint {
@@ -1315,8 +1327,53 @@ extension InPlaySKScene {
                 speed: spec.initialSpeed,
                 target: target,
                 targetPoint: targetPoint,
-                delay: TimeInterval(index) * Constants.GameBalance.disabledTowerCookoffLaunchStagger
+                delay: startDelay + TimeInterval(index) * Constants.GameBalance.disabledTowerCookoffLaunchStagger
             )
+        }
+    }
+
+    private func spawnRocketTowerCookoffPreblast(at position: CGPoint) {
+        spawnTowerImpactExplosion(at: position, damage: 3)
+        screenShake(intensity: 4.2, duration: 0.18)
+
+        let ring = SKShapeNode(circleOfRadius: 10)
+        ring.position = position
+        ring.zPosition = isNightWave ? Constants.NightWave.nightEffectZPosition : 51
+        ring.strokeColor = UIColor(red: 1.0, green: 0.82, blue: 0.25, alpha: 0.95)
+        ring.fillColor = .clear
+        ring.lineWidth = 2.0
+        ring.blendMode = .add
+        addChild(ring)
+        ring.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: 3.4, duration: 0.22),
+                SKAction.fadeOut(withDuration: 0.22)
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        for index in 0..<8 {
+            let spark = SKShapeNode(rectOf: CGSize(width: 2, height: CGFloat.random(in: 8...14)), cornerRadius: 1)
+            spark.position = position
+            spark.zPosition = ring.zPosition + 0.1
+            spark.fillColor = UIColor(red: 1.0, green: 0.68, blue: 0.16, alpha: 0.95)
+            spark.strokeColor = .clear
+            spark.blendMode = .add
+            spark.zRotation = CGFloat(index) * (.pi * 2 / 8) + CGFloat.random(in: -0.25...0.25)
+            addChild(spark)
+
+            let angle = spark.zRotation + .pi / 2
+            let distance = CGFloat.random(in: 22...38)
+            let move = SKAction.moveBy(x: cos(angle) * distance, y: sin(angle) * distance, duration: 0.24)
+            move.timingMode = .easeOut
+            spark.run(SKAction.sequence([
+                SKAction.group([
+                    move,
+                    SKAction.fadeOut(withDuration: 0.24),
+                    SKAction.scaleY(to: 0.35, duration: 0.24)
+                ]),
+                SKAction.removeFromParent()
+            ]))
         }
     }
 
@@ -1360,12 +1417,17 @@ extension InPlaySKScene {
         rocketSprite.position = launchPoint
         rocketSprite.zPosition = isNightWave ? Constants.NightWave.nightEffectZPosition : 45
         rocketSprite.zRotation = directionAngle - .pi / 2
+        rocketSprite.alpha = 0
         addEntity(rocket)
 
         let ignite = SKAction.run { [weak self] in
             self?.spawnCookoffIgnition(at: launchPoint)
         }
-        let launch = SKAction.run { [weak rocket, weak target] in
+        let reveal = SKAction.run { [weak rocketSprite] in
+            rocketSprite?.alpha = 1
+        }
+        let launch = SKAction.run { [weak rocket, weak target, weak rocketSprite] in
+            rocketSprite?.alpha = 1
             rocket?.configureAccidentalFlight(
                 directionAngle: directionAngle,
                 speed: speed,
@@ -1376,7 +1438,9 @@ extension InPlaySKScene {
         }
         rocketSprite.run(SKAction.sequence([
             SKAction.wait(forDuration: delay),
+            reveal,
             ignite,
+            SKAction.wait(forDuration: Constants.GameBalance.disabledTowerCookoffIgnitionToLaunchDelay),
             launch
         ]))
     }
@@ -1627,9 +1691,15 @@ extension InPlaySKScene {
 
     func spawnTowerImpactExplosion(at position: CGPoint, damage: Int) {
         let cache = AnimationTextureCache.shared
-        let useMedium = damage >= 2 && !cache.mediumExplosion.isEmpty
-        let textures = useMedium ? cache.mediumExplosion : cache.smallExplosion
-        let diameter: CGFloat = damage >= 2 ? 52 : 36
+        let textures: [SKTexture]
+        if damage >= 3 && !cache.largeExplosion.isEmpty {
+            textures = cache.largeExplosion
+        } else if damage >= 2 && !cache.mediumExplosion.isEmpty {
+            textures = cache.mediumExplosion
+        } else {
+            textures = cache.smallExplosion
+        }
+        let diameter: CGFloat = damage >= 3 ? 88 : (damage >= 2 ? 52 : 36)
         let zPos = isNightWave ? Constants.NightWave.nightEffectZPosition : 50
 
         if !textures.isEmpty {

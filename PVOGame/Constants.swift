@@ -224,7 +224,9 @@ class Constants{
         )
 
         static let disabledTowerFriendlyFireChance: CGFloat = 0.05
-        static let disabledTowerCookoffLaunchStagger: TimeInterval = 0.035
+        static let disabledTowerCookoffPreIgnitionDelay: TimeInterval = 0.45
+        static let disabledTowerCookoffIgnitionToLaunchDelay: TimeInterval = 0.06
+        static let disabledTowerCookoffLaunchStagger: TimeInterval = 0.07
         static let turretBlowoffSparkDuration: TimeInterval = 0.9
         static let turretBlowoffPersistentFireInterval: TimeInterval = 0.12
 
@@ -281,8 +283,8 @@ class Constants{
 
     // MARK: - Tower Defense Constants
     struct TowerDefense {
-        static let gridRows = 16
-        static let gridCols = 10
+        static let gridRows = 12
+        static let gridCols = 8
 
         static let startingResources = 500
         static let resourcesPerDroneKill = 20
@@ -571,13 +573,23 @@ class Constants{
     // MARK: - Shahed-136 Constants
     struct Shahed {
         static let firstWave = 6
-        static let speed: CGFloat = 50
+        static let speed: CGFloat = 56
+        static let speedVariance: CGFloat = 4
+        static let formationSpeedVariance: CGFloat = 2
         static let health = 2
         static let reward = 8
         static let scorePerKill = 30
         static let batchSize = 10      // drones per spawn batch
         static let spawnInterval: TimeInterval = 0.5  // between drones in a batch
         static let batchDelay: TimeInterval = 8.0     // between batches
+        static let yawAmplitude: CGFloat = .pi / 45
+        static let yawFrequencyMin: CGFloat = 0.75
+        static let yawFrequencyMax: CGFloat = 1.15
+        static let propellerSpinDuration: TimeInterval = 0.09
+        static let pathJitterX: CGFloat = 20
+        static let pathJitterY: CGFloat = 10
+        static let formationPathJitterX: CGFloat = 8
+        static let formationPathJitterY: CGFloat = 5
         // Formation constants
         static let formationSpacing: CGFloat = 42     // px between drone centers
         static let formationDelay: TimeInterval = 3.0 // delay before formation spawns

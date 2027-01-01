@@ -24,6 +24,7 @@ class TowerEntity: GKEntity {
     // Magazine visual indicators
     private var ammoDots: [SKShapeNode] = []
     private var reloadArc: SKShapeNode?
+    private var rocketSiloOverlays: [SKShapeNode] = []
 
     init(towerType: TowerType, at gridPosition: (row: Int, col: Int), worldPosition: CGPoint) {
         self.towerType = towerType
@@ -125,9 +126,14 @@ class TowerEntity: GKEntity {
             refineryComp.setupHealthBar(on: spriteComponent.spriteNode, size: footprintSize.width)
         }
 
-        // Magazine towers: ammo dots created after tech buffs are applied via rebuildAmmoDots()
+        // Magazine towers: ammo dots or physical silo covers are created after
+        // tech buffs are applied via rebuildAmmoDots().
         if let capacity = towerType.magazineCapacity {
-            setupAmmoDots(count: capacity, on: spriteComponent.spriteNode)
+            if towerType.usesPhysicalRocketSilos, turretNode != nil {
+                setupRocketSiloOverlays()
+            } else {
+                setupAmmoDots(count: capacity, on: spriteComponent.spriteNode)
+            }
         }
     }
 
@@ -136,7 +142,13 @@ class TowerEntity: GKEntity {
               let capacity = stats?.magazineCapacity else { return }
         for dot in ammoDots { dot.removeFromParent() }
         ammoDots.removeAll()
-        setupAmmoDots(count: capacity, on: spriteNode)
+        for overlay in rocketSiloOverlays { overlay.removeFromParent() }
+        rocketSiloOverlays.removeAll()
+        if towerType.usesPhysicalRocketSilos, turretNode != nil {
+            setupRocketSiloOverlays()
+        } else {
+            setupAmmoDots(count: capacity, on: spriteNode)
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -149,6 +161,24 @@ class TowerEntity: GKEntity {
 
     var worldPosition: CGPoint {
         component(ofType: SpriteComponent.self)?.spriteNode.position ?? .zero
+    }
+
+    func rocketLaunchPoint(forMagazineSlot slotIndex: Int) -> CGPoint? {
+        guard let turretNode,
+              towerType.usesPhysicalRocketSilos,
+              towerType.rocketSiloLocalPositions.indices.contains(slotIndex),
+              let scene = turretNode.scene else { return nil }
+        return turretNode.convert(towerType.rocketSiloLocalPositions[slotIndex], to: scene)
+    }
+
+    func refreshMagazineVisuals() {
+        guard let stats else { return }
+        if towerType.usesPhysicalRocketSilos {
+            updateRocketSiloOverlays(stats: stats)
+        } else if towerType.magazineCapacity != nil {
+            updateAmmoDots(stats: stats)
+            updateReloadArc(stats: stats)
+        }
     }
 
     func showRangeIndicator() {
@@ -258,7 +288,14 @@ class TowerEntity: GKEntity {
     private func showImpactFeedback(at impactPosition: CGPoint?, damage: Int) {
         guard let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode else { return }
         if let impactPosition, let scene = spriteNode.scene as? InPlaySKScene {
-            scene.spawnTowerImpactExplosion(at: impactPosition, damage: damage)
+            let impactDamage: Int
+            switch towerType {
+            case .samLauncher, .interceptor, .pzrk:
+                impactDamage = max(damage, 3)
+            default:
+                impactDamage = damage
+            }
+            scene.spawnTowerImpactExplosion(at: impactPosition, damage: impactDamage)
         }
         spawnImpactSmokeBurst(on: spriteNode)
 
@@ -395,12 +432,30 @@ class TowerEntity: GKEntity {
 
         // Magazine visuals
         if towerType.magazineCapacity != nil {
-            updateAmmoDots(stats: stats)
-            updateReloadArc(stats: stats)
+            refreshMagazineVisuals()
         }
     }
 
     // MARK: - Magazine Visuals
+
+    private func setupRocketSiloOverlays() {
+        guard let turretNode else { return }
+        let positions = towerType.rocketSiloLocalPositions
+        guard !positions.isEmpty else { return }
+        let radius = towerType.rocketSiloOverlayRadius
+
+        for position in positions {
+            let cover = SKShapeNode(circleOfRadius: radius)
+            cover.position = position
+            cover.zPosition = 3.5
+            cover.fillColor = UIColor.black.withAlphaComponent(0.78)
+            cover.strokeColor = UIColor.black.withAlphaComponent(0.55)
+            cover.lineWidth = 0.8
+            cover.isHidden = true
+            turretNode.addChild(cover)
+            rocketSiloOverlays.append(cover)
+        }
+    }
 
     private func setupAmmoDots(count: Int, on parent: SKNode) {
         let dotRadius: CGFloat = 2.5
@@ -423,6 +478,13 @@ class TowerEntity: GKEntity {
         guard let ammo = stats.magazineAmmo else { return }
         for (i, dot) in ammoDots.enumerated() {
             dot.fillColor = i < ammo ? .green : .darkGray
+        }
+    }
+
+    private func updateRocketSiloOverlays(stats: TowerStatsComponent) {
+        guard !rocketSiloOverlays.isEmpty else { return }
+        for (index, overlay) in rocketSiloOverlays.enumerated() {
+            overlay.isHidden = stats.isMagazineSlotLoaded(index)
         }
     }
 

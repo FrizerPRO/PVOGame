@@ -11,6 +11,10 @@ import Foundation
 import GameplayKit
 
 final class ShahedDroneEntity: AttackDroneEntity {
+    private var visualSwayClock: CGFloat = 0
+    private let visualSwayPhase = CGFloat.random(in: 0...(2 * .pi))
+    private let visualSwayFrequency = CGFloat.random(in: Constants.Shahed.yawFrequencyMin...Constants.Shahed.yawFrequencyMax)
+    private let visualSwayAmplitude = Constants.Shahed.yawAmplitude * CGFloat.random(in: 0.75...1.15)
 
     required init(damage: CGFloat, speed: CGFloat, imageName: String, flyingPath: FlyingPath) {
         super.init(damage: damage, speed: speed, imageName: imageName, flyingPath: flyingPath)
@@ -21,10 +25,10 @@ final class ShahedDroneEntity: AttackDroneEntity {
     }
 
     /// Factory: create a Shahed with proper visuals.
-    static func create(flyingPath: FlyingPath) -> ShahedDroneEntity {
+    static func create(flyingPath: FlyingPath, speed: CGFloat = Constants.Shahed.speed) -> ShahedDroneEntity {
         let drone = ShahedDroneEntity(
             damage: 1,
-            speed: Constants.Shahed.speed,
+            speed: speed,
             imageName: "Drone",
             flyingPath: flyingPath
         )
@@ -46,13 +50,21 @@ final class ShahedDroneEntity: AttackDroneEntity {
             let propeller = SKSpriteNode(color: UIColor(white: 0.25, alpha: 1), size: CGSize(width: 6, height: 2))
             propeller.position = CGPoint(x: 0, y: -9) // rear of drone
             propeller.zPosition = 1
-            let spin = SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: 0.15))
+            let spin = SKAction.repeatForever(SKAction.rotate(byAngle: .pi * 2, duration: Constants.Shahed.propellerSpinDuration))
             propeller.run(spin)
             spriteNode.addChild(propeller)
         }
 
-        drone.addNavLights(wingspan: 18)
-
         return drone
+    }
+
+    override func update(deltaTime seconds: TimeInterval) {
+        super.update(deltaTime: seconds)
+        guard !isHit, !isFormationFlight,
+              let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode else { return }
+
+        visualSwayClock += CGFloat(seconds)
+        let sway = sin(visualSwayClock * visualSwayFrequency * 2 * .pi + visualSwayPhase) * visualSwayAmplitude
+        spriteNode.zRotation += sway
     }
 }

@@ -633,27 +633,9 @@ final class OrlanDroneEntity: AttackDroneEntity {
     // MARK: - Death
 
     override func didHit() {
-        isHit = true
         orbitTarget = nil
-        let physicBody = component(ofType: GeometryComponent.self)?.geometryNode.physicsBody
-        physicBody?.contactTestBitMask = 0
-        physicBody?.categoryBitMask = 0
-
-        if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
-            let flash = SKSpriteNode(color: .cyan, size: CGSize(width: 20, height: 20))
-            flash.position = spriteNode.position
-            flash.zPosition = 55
-            flash.alpha = 0.8
-            spriteNode.scene?.addChild(flash)
-            let expand = SKAction.scale(to: 2.0, duration: 0.2)
-            let fade = SKAction.fadeOut(withDuration: 0.15)
-            flash.run(SKAction.sequence([SKAction.group([expand, fade]), SKAction.removeFromParent()]))
-
-            spriteNode.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.1),
-                SKAction.run { [weak self] in self?.removeFromParent() }
-            ]))
-        }
+        enterDestroyedState()
+        scheduleSilentRemovalAfterHit()
 
         // The detached cone lives next to the drone in scene space — fade and
         // remove it explicitly, since it's no longer a child of the drone body.

@@ -8,6 +8,12 @@ import GameplayKit
 import CoreGraphics
 
 class TowerStatsComponent: GKComponent {
+    enum MagazineSlotState {
+        case loaded
+        case empty
+        case reloading
+    }
+
     let towerType: TowerType
     var level: Int = 1
     var range: CGFloat
@@ -27,9 +33,17 @@ class TowerStatsComponent: GKComponent {
     // Magazine system (S-300 / Interceptor)
     private(set) var magazineCapacity: Int?
     private(set) var magazineReloadTime: TimeInterval?
-    private(set) var magazineAmmo: Int?
+    private(set) var magazineSlotStates: [MagazineSlotState]?
+    var magazineAmmo: Int? {
+        magazineSlotStates?.filter { $0 == .loaded }.count
+    }
     private var magazineReloadTimer: TimeInterval = 0
-    var isReloading: Bool { magazineAmmo != nil && magazineAmmo! <= 0 }
+    private var magazineReloadSlotIndex: Int?
+    var isReloading: Bool { magazineReloadSlotIndex != nil }
+    var hasLoadedMagazineRound: Bool {
+        guard let magazineAmmo else { return true }
+        return magazineAmmo > 0
+    }
     var reloadProgress: CGFloat {
         guard let reloadTime = magazineReloadTime, reloadTime > 0, isReloading else { return 0 }
         return CGFloat(min(magazineReloadTimer / reloadTime, 1.0))
@@ -54,7 +68,9 @@ class TowerStatsComponent: GKComponent {
         self.durability = towerType.baseDurability
         self.magazineCapacity = towerType.magazineCapacity
         self.magazineReloadTime = towerType.magazineReloadTime
-        self.magazineAmmo = towerType.magazineCapacity
+        if let magazineCapacity = towerType.magazineCapacity {
+            self.magazineSlotStates = Array(repeating: .loaded, count: magazineCapacity)
+        }
         super.init()
     }
 
@@ -84,47 +100,80 @@ class TowerStatsComponent: GKComponent {
     // MARK: - Magazine
 
     @discardableResult
-    func consumeAmmo() -> Bool {
-        guard var ammo = magazineAmmo, ammo > 0 else { return false }
-        ammo -= 1
-        magazineAmmo = ammo
-        if ammo <= 0 {
-            magazineReloadTimer = 0
-        }
+    func consumeAmmo() -> Int? {
+        guard let slotIndex = nextLoadedMagazineSlotIndex() else { return nil }
+        return consumeAmmo(slotIndex: slotIndex) ? slotIndex : nil
+    }
+
+    func nextLoadedMagazineSlotIndex() -> Int? {
+        guard let magazineSlotStates else { return nil }
+        return magazineSlotStates.firstIndex(of: .loaded)
+    }
+
+    @discardableResult
+    func consumeAmmo(slotIndex: Int) -> Bool {
+        guard var slotStates = magazineSlotStates,
+              slotStates.indices.contains(slotIndex),
+              slotStates[slotIndex] == .loaded else { return false }
+        slotStates[slotIndex] = .empty
+        magazineSlotStates = slotStates
+        startReloadIfNeeded()
         return true
     }
 
     func updateMagazineReload(deltaTime: TimeInterval) {
-        guard isReloading, let reloadTime = magazineReloadTime else { return }
+        startReloadIfNeeded()
+        guard let reloadSlot = magazineReloadSlotIndex,
+              var slotStates = magazineSlotStates,
+              slotStates.indices.contains(reloadSlot),
+              let reloadTime = magazineReloadTime else { return }
         magazineReloadTimer += deltaTime
         if magazineReloadTimer >= reloadTime {
-            magazineAmmo = magazineCapacity
+            slotStates[reloadSlot] = .loaded
+            magazineSlotStates = slotStates
+            magazineReloadSlotIndex = nil
             magazineReloadTimer = 0
+            startReloadIfNeeded()
         }
     }
 
     func replenishMagazine() {
-        guard magazineCapacity != nil else { return }
-        magazineAmmo = magazineCapacity
+        guard let magazineCapacity else { return }
+        magazineSlotStates = Array(repeating: .loaded, count: magazineCapacity)
+        magazineReloadSlotIndex = nil
         magazineReloadTimer = 0
     }
 
     func emptyMagazine() {
-        guard magazineCapacity != nil else { return }
-        magazineAmmo = 0
+        guard let magazineCapacity else { return }
+        magazineSlotStates = Array(repeating: .empty, count: magazineCapacity)
+        magazineReloadSlotIndex = nil
         magazineReloadTimer = 0
+        startReloadIfNeeded()
+    }
+
+    func loadedMagazineSlotIndices() -> [Int] {
+        guard let magazineSlotStates else { return [] }
+        return magazineSlotStates.indices.filter { magazineSlotStates[$0] == .loaded }
+    }
+
+    func isMagazineSlotLoaded(_ index: Int) -> Bool {
+        guard let magazineSlotStates, magazineSlotStates.indices.contains(index) else { return false }
+        return magazineSlotStates[index] == .loaded
     }
 
     // MARK: - Military Aid Buffs
 
     func addMagazineCapacity(_ bonus: Int) {
-        guard let cap = magazineCapacity else { return }
+        guard !towerType.usesPhysicalRocketSilos,
+              let cap = magazineCapacity,
+              bonus > 0 else { return }
         let newCap = cap + bonus
         magazineCapacity = newCap
-        // Also add ammo to current magazine (if not reloading)
-        if let ammo = magazineAmmo, ammo > 0 {
-            magazineAmmo = ammo + bonus
-        }
+        guard var slotStates = magazineSlotStates else { return }
+        let newSlots = Array(repeating: MagazineSlotState.loaded, count: bonus)
+        slotStates.append(contentsOf: newSlots)
+        magazineSlotStates = slotStates
     }
 
     func applyReloadMultiplier(_ multiplier: CGFloat) {
@@ -137,4 +186,13 @@ class TowerStatsComponent: GKComponent {
         durability += bonus
     }
 
+    private func startReloadIfNeeded() {
+        guard magazineReloadSlotIndex == nil,
+              var slotStates = magazineSlotStates,
+              let emptyIndex = slotStates.firstIndex(of: .empty) else { return }
+        slotStates[emptyIndex] = .reloading
+        magazineSlotStates = slotStates
+        magazineReloadSlotIndex = emptyIndex
+        magazineReloadTimer = 0
+    }
 }

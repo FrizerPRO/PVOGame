@@ -12,7 +12,7 @@ class CollisionDetectedInGame: NSObject, SKPhysicsContactDelegate {
     private static let rocketBlastNodeName = "rocketBlastNode"
     private static let mineBombBlastNodeName = "mineBombBlastNode"
 
-    private func handleShellHitsDrone(shell: Shell, droneProjectile: FlyingProjectile) {
+    private func handleShellHitsDrone(shell: Shell, droneProjectile: FlyingProjectile, impactPoint: CGPoint) {
         if let rocket = shell as? RocketEntity, !rocket.detonatesOnDirectImpact {
             return
         }
@@ -43,6 +43,9 @@ class CollisionDetectedInGame: NSObject, SKPhysicsContactDelegate {
         }
 
         droneProjectile.takeDamage(shell.damage)
+        if shell is BulletEntity {
+            gameScene?.spawnBulletHitFeedback(at: impactPoint)
+        }
         shell.detonateWithAnimation()
         if let drone = droneProjectile as? AttackDroneEntity, drone.isHit {
             gameScene?.onDroneDestroyed(drone: drone)
@@ -114,7 +117,7 @@ class CollisionDetectedInGame: NSObject, SKPhysicsContactDelegate {
         return false
     }
 
-    private func handleShellHitsMine(shell: Shell, mineBomb: MineBombEntity) {
+    private func handleShellHitsMine(shell: Shell, mineBomb: MineBombEntity, impactPoint: CGPoint) {
         guard mineBomb.canBeShotDown else { return }
         // Rockets and rocket blast are intentionally ineffective against mines.
         if shell is RocketEntity {
@@ -123,6 +126,9 @@ class CollisionDetectedInGame: NSObject, SKPhysicsContactDelegate {
         // Crash-run bombs must not be shootable by player bullets.
         if mineBomb.isFromCrashedMineLayer {
             return
+        }
+        if shell is BulletEntity {
+            gameScene?.spawnBulletHitFeedback(at: impactPoint)
         }
         shell.silentDetonate()
         gameScene?.onMineShotInAir(mineBomb)
@@ -319,22 +325,22 @@ class CollisionDetectedInGame: NSObject, SKPhysicsContactDelegate {
         }
         if let shell = nodeA.entity as? Shell,
            let mine = nodeB.entity as? MineBombEntity {
-            handleShellHitsMine(shell: shell, mineBomb: mine)
+            handleShellHitsMine(shell: shell, mineBomb: mine, impactPoint: contact.contactPoint)
             return
         }
         if let shell = nodeB.entity as? Shell,
            let mine = nodeA.entity as? MineBombEntity {
-            handleShellHitsMine(shell: shell, mineBomb: mine)
+            handleShellHitsMine(shell: shell, mineBomb: mine, impactPoint: contact.contactPoint)
             return
         }
         if let bullet = nodeA.entity as? Shell{
             if let drone = nodeB.entity as? FlyingProjectile{
-                handleShellHitsDrone(shell: bullet, droneProjectile: drone)
+                handleShellHitsDrone(shell: bullet, droneProjectile: drone, impactPoint: contact.contactPoint)
             }
         }
         if let bullet = nodeB.entity as? Shell{
             if let drone = nodeA.entity as? FlyingProjectile{
-                handleShellHitsDrone(shell: bullet, droneProjectile: drone)
+                handleShellHitsDrone(shell: bullet, droneProjectile: drone, impactPoint: contact.contactPoint)
             }
         }
         if let drone = nodeA.entity as? FlyingProjectile{

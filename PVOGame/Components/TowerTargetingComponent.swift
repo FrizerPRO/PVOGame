@@ -43,7 +43,7 @@ class TowerTargetingComponent: GKComponent {
         if stats.isDisabled {
             currentTarget = nil; return
         }
-        if stats.isReloading {
+        if !stats.hasLoadedMagazineRound {
             currentTarget = nil; return
         }
         if scene.currentPhase != .combat { return }
@@ -215,7 +215,8 @@ class TowerTargetingComponent: GKComponent {
 
     @discardableResult
     private func fire(from towerPos: CGPoint, toward targetPos: CGPoint, in scene: InPlaySKScene, stats: TowerStatsComponent) -> Bool {
-        let animComp = (entity as? TowerEntity)?.component(ofType: TowerAnimationComponent.self)
+        let tower = entity as? TowerEntity
+        let animComp = tower?.component(ofType: TowerAnimationComponent.self)
 
         switch stats.towerType {
         case .autocannon, .ciws:
@@ -223,20 +224,20 @@ class TowerTargetingComponent: GKComponent {
             animComp?.onBulletFired()
             return true
         case .samLauncher:
-            let fired = fireRocket(from: towerPos, toward: targetPos, in: scene, spec: Constants.GameBalance.standardRocketSpec)
-            if fired { stats.consumeAmmo(); animComp?.onRocketFired() }
+            let fired = fireRocketFromMagazine(tower: tower, fallbackOrigin: towerPos, toward: targetPos, in: scene, stats: stats, spec: Constants.GameBalance.standardRocketSpec)
+            if fired { animComp?.onRocketFired() }
             return fired
         case .interceptor:
-            let fired = fireRocket(from: towerPos, toward: targetPos, in: scene, spec: Constants.GameBalance.interceptorRocketBaseSpec)
-            if fired { stats.consumeAmmo(); animComp?.onRocketFired() }
+            let fired = fireRocketFromMagazine(tower: tower, fallbackOrigin: towerPos, toward: targetPos, in: scene, stats: stats, spec: Constants.GameBalance.interceptorRocketBaseSpec)
+            if fired { animComp?.onRocketFired() }
             return fired
         case .radar:
             return false
         case .ewTower:
             return false  // EW tower doesn't fire; effects handled by EWTowerComponent
         case .pzrk:
-            let fired = fireRocket(from: towerPos, toward: targetPos, in: scene, spec: Constants.GameBalance.pzrkRocketBaseSpec)
-            if fired { stats.consumeAmmo(); animComp?.onRocketFired() }
+            let fired = fireRocketFromMagazine(tower: tower, fallbackOrigin: towerPos, toward: targetPos, in: scene, stats: stats, spec: Constants.GameBalance.pzrkRocketBaseSpec)
+            if fired { animComp?.onRocketFired() }
             return fired
         case .gepard:
             fireBullet(from: towerPos, toward: targetPos, in: scene, stats: stats)
@@ -245,6 +246,24 @@ class TowerTargetingComponent: GKComponent {
         case .oilRefinery:
             return false
         }
+    }
+
+    @discardableResult
+    private func fireRocketFromMagazine(
+        tower: TowerEntity?,
+        fallbackOrigin: CGPoint,
+        toward target: CGPoint,
+        in scene: InPlaySKScene,
+        stats: TowerStatsComponent,
+        spec: Constants.GameBalance.RocketSpec
+    ) -> Bool {
+        guard let slotIndex = stats.nextLoadedMagazineSlotIndex() else { return false }
+        let origin = tower?.rocketLaunchPoint(forMagazineSlot: slotIndex) ?? fallbackOrigin
+        let fired = fireRocket(from: origin, toward: target, in: scene, spec: spec)
+        guard fired else { return false }
+        guard stats.consumeAmmo(slotIndex: slotIndex) else { return false }
+        tower?.refreshMagazineVisuals()
+        return true
     }
 
     private func fireBullet(from origin: CGPoint, toward target: CGPoint, in scene: InPlaySKScene, stats: TowerStatsComponent) {
@@ -263,6 +282,8 @@ class TowerTargetingComponent: GKComponent {
         let angle = atan2(dy, dx) - .pi / 2
 
         if isHit {
+            spawnGunTracer(from: origin, toward: target, in: scene, towerType: stats.towerType, isHit: true)
+
             let bullet = BulletEntity(
                 damage: stats.damage,
                 startImpact: Constants.GameBalance.defaultBulletStartImpact,
@@ -273,64 +294,159 @@ class TowerTargetingComponent: GKComponent {
             bulletSprite.setPosition(position: origin)
             bulletSprite.spriteNode.zRotation = angle
             bulletSprite.spriteNode.zPosition = 45
+            bulletSprite.spriteNode.alpha = 0.01
 
             scene.addEntity(bullet)
             if let shootComp = bullet.component(ofType: ShootComponent.self) {
                 let direction = CGVector(dx: cos(angle + .pi / 2), dy: sin(angle + .pi / 2))
                 shootComp.shoot(vector: direction)
             }
-
-            // Hit tracer (recycled from pool)
-            let tdx = target.x - origin.x
-            let tdy = target.y - origin.y
-            let length = sqrt(tdx * tdx + tdy * tdy)
-            let nightMode = scene.isNightWave
-            let tracer = scene.acquireTracer()
-            tracer.size = CGSize(width: nightMode ? 1.5 : 1.0, height: length)
-            tracer.color = nightMode ? .red : (stats.towerType == .ciws ? .orange : .yellow)
-            tracer.colorBlendFactor = 1.0
-            tracer.alpha = nightMode ? 0.9 : 0.6
-            tracer.zPosition = nightMode ? Constants.NightWave.nightEffectZPosition : 42
-            tracer.position = CGPoint(x: (origin.x + target.x) * 0.5, y: (origin.y + target.y) * 0.5)
-            tracer.zRotation = atan2(tdy, tdx) - .pi / 2
-            scene.addChild(tracer)
-            tracer.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.12),
-                SKAction.run { [weak scene, weak tracer] in
-                    guard let scene, let tracer else { return }
-                    scene.releaseTracer(tracer)
-                }
-            ]))
         } else {
-            // Miss tracer — angular deviation, no BulletEntity
-            let spreadAngle = CGFloat.random(in: -0.35...0.35) // ±~20°
-            let missAngle = angle + spreadAngle
-            let missLength = stats.range * 1.2
-            let missEnd = CGPoint(
-                x: origin.x + cos(missAngle + .pi / 2) * missLength,
-                y: origin.y + sin(missAngle + .pi / 2) * missLength
-            )
+            let missPoint = bulletMissPoint(from: origin, toward: target, towerType: stats.towerType)
+            spawnGunTracer(from: origin, toward: missPoint, in: scene, towerType: stats.towerType, isHit: false)
+            scene.spawnBulletMissFeedback(at: missPoint, towerType: stats.towerType)
+        }
+    }
 
-            let mdx = missEnd.x - origin.x
-            let mdy = missEnd.y - origin.y
-            let mLength = sqrt(mdx * mdx + mdy * mdy)
-            let nightMode = scene.isNightWave
-            let tracer = scene.acquireTracer()
-            tracer.size = CGSize(width: nightMode ? 1.0 : 0.8, height: mLength)
-            tracer.color = nightMode ? .red : (stats.towerType == .ciws ? .orange : .yellow)
-            tracer.colorBlendFactor = 1.0
-            tracer.alpha = nightMode ? 0.5 : 0.3
-            tracer.zPosition = nightMode ? Constants.NightWave.nightEffectZPosition : 42
-            tracer.position = CGPoint(x: (origin.x + missEnd.x) * 0.5, y: (origin.y + missEnd.y) * 0.5)
-            tracer.zRotation = atan2(mdy, mdx) - .pi / 2
-            scene.addChild(tracer)
-            tracer.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.1),
-                SKAction.run { [weak scene, weak tracer] in
-                    guard let scene, let tracer else { return }
-                    scene.releaseTracer(tracer)
-                }
-            ]))
+    private func bulletMissPoint(from origin: CGPoint, toward target: CGPoint, towerType: TowerType) -> CGPoint {
+        let dx = target.x - origin.x
+        let dy = target.y - origin.y
+        let distance = max(sqrt(dx * dx + dy * dy), 1)
+        let forward = CGPoint(x: dx / distance, y: dy / distance)
+        let perpendicular = CGPoint(x: -forward.y, y: forward.x)
+
+        let lateralSpread: ClosedRange<CGFloat>
+        let forwardSpread: ClosedRange<CGFloat>
+        switch towerType {
+        case .ciws:
+            lateralSpread = 12...24
+            forwardSpread = -8...18
+        case .gepard:
+            lateralSpread = 14...28
+            forwardSpread = -10...22
+        default:
+            lateralSpread = 16...34
+            forwardSpread = -12...26
+        }
+
+        let side: CGFloat = Bool.random() ? 1 : -1
+        let lateral = CGFloat.random(in: lateralSpread) * side
+        let forwardOffset = CGFloat.random(in: forwardSpread)
+        return CGPoint(
+            x: target.x + perpendicular.x * lateral + forward.x * forwardOffset,
+            y: target.y + perpendicular.y * lateral + forward.y * forwardOffset
+        )
+    }
+
+    private func spawnGunTracer(
+        from origin: CGPoint,
+        toward endPoint: CGPoint,
+        in scene: InPlaySKScene,
+        towerType: TowerType,
+        isHit: Bool
+    ) {
+        let dx = endPoint.x - origin.x
+        let dy = endPoint.y - origin.y
+        let distance = sqrt(dx * dx + dy * dy)
+        guard distance > 8 else { return }
+
+        let direction = CGPoint(x: dx / distance, y: dy / distance)
+        let segmentLength: CGFloat
+        switch towerType {
+        case .ciws:
+            segmentLength = CGFloat.random(in: 16...26)
+        case .gepard:
+            segmentLength = CGFloat.random(in: 24...38)
+        default:
+            segmentLength = CGFloat.random(in: 22...42)
+        }
+
+        let travelEnd = min(
+            distance,
+            max(18, distance * CGFloat.random(in: isHit ? 0.42...0.92 : 0.32...0.82))
+        )
+        let travelStart = max(6, travelEnd - min(segmentLength, distance * 0.72))
+        let centerDistance = (travelStart + travelEnd) * 0.5
+        let actualLength = max(8, travelEnd - travelStart)
+        let center = CGPoint(
+            x: origin.x + direction.x * centerDistance,
+            y: origin.y + direction.y * centerDistance
+        )
+        let rotation = atan2(dy, dx) - .pi / 2
+        let color = tracerColor(for: towerType, nightMode: scene.isNightWave)
+        let zPosition = scene.isNightWave ? Constants.NightWave.nightEffectZPosition : 42
+        let coreWidth: CGFloat = scene.isNightWave ? 1.6 : 1.1
+        let glowWidth: CGFloat = scene.isNightWave ? 5.5 : 3.8
+
+        spawnTracerSegment(
+            in: scene,
+            center: center,
+            rotation: rotation,
+            color: color,
+            width: glowWidth,
+            length: actualLength + 8,
+            alpha: scene.isNightWave ? 0.30 : 0.20,
+            zPosition: zPosition,
+            fadeDuration: scene.isNightWave ? 0.14 : 0.10
+        )
+        spawnTracerSegment(
+            in: scene,
+            center: center,
+            rotation: rotation,
+            color: color,
+            width: coreWidth,
+            length: actualLength,
+            alpha: scene.isNightWave ? 0.95 : 0.72,
+            zPosition: zPosition + 0.1,
+            fadeDuration: scene.isNightWave ? 0.11 : 0.085
+        )
+    }
+
+    private func spawnTracerSegment(
+        in scene: InPlaySKScene,
+        center: CGPoint,
+        rotation: CGFloat,
+        color: UIColor,
+        width: CGFloat,
+        length: CGFloat,
+        alpha: CGFloat,
+        zPosition: CGFloat,
+        fadeDuration: TimeInterval
+    ) {
+        let tracer = scene.acquireTracer()
+        tracer.size = CGSize(width: width, height: length)
+        tracer.color = color
+        tracer.colorBlendFactor = 1.0
+        tracer.alpha = alpha
+        tracer.zPosition = zPosition
+        tracer.position = center
+        tracer.zRotation = rotation
+        tracer.blendMode = .add
+        scene.addChild(tracer)
+        tracer.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.fadeOut(withDuration: fadeDuration),
+                SKAction.scaleY(to: 0.72, duration: fadeDuration)
+            ]),
+            SKAction.run { [weak scene, weak tracer] in
+                guard let scene, let tracer else { return }
+                tracer.setScale(1)
+                scene.releaseTracer(tracer)
+            }
+        ]))
+    }
+
+    private func tracerColor(for towerType: TowerType, nightMode: Bool) -> UIColor {
+        if nightMode {
+            return UIColor(red: 1.0, green: 0.22, blue: 0.10, alpha: 1.0)
+        }
+        switch towerType {
+        case .ciws:
+            return UIColor(red: 1.0, green: 0.47, blue: 0.10, alpha: 1.0)
+        case .gepard:
+            return UIColor(red: 1.0, green: 0.74, blue: 0.22, alpha: 1.0)
+        default:
+            return UIColor(red: 1.0, green: 0.88, blue: 0.34, alpha: 1.0)
         }
     }
 

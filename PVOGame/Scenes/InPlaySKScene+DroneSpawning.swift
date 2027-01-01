@@ -6,6 +6,24 @@
 import SpriteKit
 import GameplayKit
 
+private typealias ShahedSwayProfile = (phase: CGFloat, frequency: CGFloat, amplitude: CGFloat)
+
+private func randomShahedSpeed(variance: CGFloat = Constants.Shahed.speedVariance) -> CGFloat {
+    max(1, Constants.Shahed.speed + CGFloat.random(in: -variance...variance))
+}
+
+private func randomShahedSwayProfile() -> ShahedSwayProfile {
+    (
+        phase: CGFloat.random(in: 0...(2 * .pi)),
+        frequency: CGFloat.random(in: Constants.Shahed.yawFrequencyMin...Constants.Shahed.yawFrequencyMax),
+        amplitude: Constants.Shahed.yawAmplitude * CGFloat.random(in: 0.75...1.15)
+    )
+}
+
+private func shahedVisualSway(_ profile: ShahedSwayProfile, elapsed: CGFloat) -> CGFloat {
+    sin(elapsed * profile.frequency * 2 * .pi + profile.phase) * profile.amplitude
+}
+
 extension InPlaySKScene {
 
     // MARK: - Drone Spawning
@@ -14,7 +32,7 @@ extension InPlaySKScene {
     // Restore AttackDroneEntity here once it gets a distinct gameplay role.
     func spawnDrone(flightPath: DroneFlightPath, altitude: DroneAltitude, targetSettlement: SettlementEntity? = nil, targetRefinery: TowerEntity? = nil) {
         let flyingPath = flightPath.toFlyingPath()
-        let drone = ShahedDroneEntity.create(flyingPath: flyingPath)
+        let drone = ShahedDroneEntity.create(flyingPath: flyingPath, speed: randomShahedSpeed())
         drone.targetSettlement = targetSettlement
         drone.targetRefinery = targetRefinery
 
@@ -80,7 +98,7 @@ extension InPlaySKScene {
         let altitude: DroneAltitude = .low
         let flightPath = DroneFlightPath(waypoints: waypoints, altitude: altitude, spawnEdge: .top)
         let flyingPath = flightPath.toFlyingPath()
-        let drone = ShahedDroneEntity.create(flyingPath: flyingPath)
+        let drone = ShahedDroneEntity.create(flyingPath: flyingPath, speed: randomShahedSpeed())
         drone.targetSettlement = targetSettlement
         drone.targetRefinery = targetRefinery
 
@@ -242,6 +260,7 @@ extension InPlaySKScene {
         }
 
         let wpCount = referencePath.count
+        let formationSpeed = randomShahedSpeed(variance: Constants.Shahed.formationSpeedVariance)
 
         // pendingShahedSpawns already reserved by spawnShahedFormation
 
@@ -251,8 +270,8 @@ extension InPlaySKScene {
                 let progress = CGFloat(wpIdx) / CGFloat(max(wpCount - 1, 1))
                 let fade = min(1.0, max(0, (1.0 - progress) / 0.3))
                 let isEdge = wpIdx == 0 || wpIdx == wpCount - 1
-                let jitterX = isEdge ? CGFloat(0) : CGFloat.random(in: -6...6)
-                let jitterY = isEdge ? CGFloat(0) : CGFloat.random(in: -4...4)
+                let jitterX = isEdge ? CGFloat(0) : CGFloat.random(in: -Constants.Shahed.formationPathJitterX...Constants.Shahed.formationPathJitterX)
+                let jitterY = isEdge ? CGFloat(0) : CGFloat.random(in: -Constants.Shahed.formationPathJitterY...Constants.Shahed.formationPathJitterY)
                 waypoints.append(CGPoint(
                     x: min(max(wp.x + offset.x * fade + jitterX, 10), frame.width - 10),
                     y: wp.y + offset.y * fade + jitterY
@@ -275,13 +294,14 @@ extension InPlaySKScene {
             let capturedTargetSettlement = formationTargetSettlement
             let capturedTargetRefinery = formationTargetRefinery
             let capturedWaypoints = waypoints
-            let capturedSpeed = Constants.Shahed.speed
+            let capturedSpeed = formationSpeed
+            let capturedSway = randomShahedSwayProfile()
 
             run(SKAction.sequence([
                 SKAction.wait(forDuration: TimeInterval(i) * Constants.Shahed.formationStagger),
                 SKAction.run { [weak self] in
                     guard let self else { return }
-                    let drone = ShahedDroneEntity.create(flyingPath: capturedPath)
+                    let drone = ShahedDroneEntity.create(flyingPath: capturedPath, speed: capturedSpeed)
                     drone.targetSettlement = capturedTargetSettlement
                     drone.targetRefinery = capturedTargetRefinery
                     drone.isFormationFlight = true
@@ -290,7 +310,7 @@ extension InPlaySKScene {
                         flight.behavior = GKBehavior()
                         flight.maxSpeed = 0
                         // Also zero out the agent's current speed and acceleration —
-                        // otherwise its initial cruise vector (50, 0) keeps trying to
+                        // otherwise its initial cruise vector keeps trying to
                         // drag the agent (and its rotation) rightward each frame.
                         flight.speed = 0
                         flight.maxAcceleration = 0
@@ -319,11 +339,12 @@ extension InPlaySKScene {
                         )
 
                         var lastPos = capturedWaypoints[0]
-                        let rotateAction = SKAction.customAction(withDuration: followAction.duration) { node, _ in
+                        let rotateAction = SKAction.customAction(withDuration: followAction.duration) { node, elapsed in
                             let dx = node.position.x - lastPos.x
                             let dy = node.position.y - lastPos.y
                             if dx * dx + dy * dy > 0.5 {
-                                node.zRotation = atan2(dy, dx) - .pi / 2
+                                let baseRotation = atan2(dy, dx) - .pi / 2
+                                node.zRotation = baseRotation + shahedVisualSway(capturedSway, elapsed: CGFloat(elapsed))
                                 lastPos = node.position
                             }
                         }
@@ -436,8 +457,8 @@ extension InPlaySKScene {
         for i in 1...2 {
             let t = CGFloat(i) / 3.0
             points.append(CGPoint(
-                x: start.x + (mid.x - start.x) * t + CGFloat.random(in: -20...20),
-                y: start.y + (mid.y - start.y) * t + CGFloat.random(in: -10...10)
+                x: start.x + (mid.x - start.x) * t + CGFloat.random(in: -Constants.Shahed.pathJitterX...Constants.Shahed.pathJitterX),
+                y: start.y + (mid.y - start.y) * t + CGFloat.random(in: -Constants.Shahed.pathJitterY...Constants.Shahed.pathJitterY)
             ))
         }
 
@@ -448,8 +469,8 @@ extension InPlaySKScene {
         for i in 1...2 {
             let t = CGFloat(i) / 3.0
             points.append(CGPoint(
-                x: mid.x + (end.x - mid.x) * t + CGFloat.random(in: -15...15),
-                y: mid.y + (end.y - mid.y) * t + CGFloat.random(in: -8...8)
+                x: mid.x + (end.x - mid.x) * t + CGFloat.random(in: -Constants.Shahed.pathJitterX...Constants.Shahed.pathJitterX),
+                y: mid.y + (end.y - mid.y) * t + CGFloat.random(in: -Constants.Shahed.pathJitterY...Constants.Shahed.pathJitterY)
             ))
         }
 
@@ -464,8 +485,8 @@ extension InPlaySKScene {
         for i in 1...3 {
             let t = CGFloat(i) / 4.0
             points.append(CGPoint(
-                x: start.x + (end.x - start.x) * t + CGFloat.random(in: -15...15),
-                y: start.y + (end.y - start.y) * t + CGFloat.random(in: -8...8)
+                x: start.x + (end.x - start.x) * t + CGFloat.random(in: -Constants.Shahed.pathJitterX...Constants.Shahed.pathJitterX),
+                y: start.y + (end.y - start.y) * t + CGFloat.random(in: -Constants.Shahed.pathJitterY...Constants.Shahed.pathJitterY)
             ))
         }
         points.append(CGPoint(x: end.x + CGFloat.random(in: -5...5), y: end.y))
@@ -1269,7 +1290,10 @@ extension InPlaySKScene {
                 spawnEdge: .top
             ).toFlyingPath()
 
-            let drone = ShahedDroneEntity.create(flyingPath: dummyPath)
+            let drone = ShahedDroneEntity.create(
+                flyingPath: dummyPath,
+                speed: randomShahedSpeed(variance: Constants.Shahed.formationSpeedVariance)
+            )
             drone.addComponent(AltitudeComponent(altitude: .low))
             let shadow = ShadowComponent()
             drone.addComponent(shadow)
@@ -1313,18 +1337,23 @@ extension InPlaySKScene {
             cgPath.addLine(to: waypoints[idx])
         }
 
+        let resumedSpeed = randomShahedSpeed(variance: Constants.Shahed.formationSpeedVariance)
+        drone.speed = resumedSpeed
+
         let followAction = SKAction.follow(
             cgPath,
             asOffset: false,
             orientToPath: false,
-            speed: Constants.Shahed.speed
+            speed: resumedSpeed
         )
         var lastPos = waypoints[0]
-        let rotateAction = SKAction.customAction(withDuration: followAction.duration) { node, _ in
+        let sway = randomShahedSwayProfile()
+        let rotateAction = SKAction.customAction(withDuration: followAction.duration) { node, elapsed in
             let dx = node.position.x - lastPos.x
             let dy = node.position.y - lastPos.y
             if dx * dx + dy * dy > 0.5 {
-                node.zRotation = atan2(dy, dx) - .pi / 2
+                let baseRotation = atan2(dy, dx) - .pi / 2
+                node.zRotation = baseRotation + shahedVisualSway(sway, elapsed: CGFloat(elapsed))
                 lastPos = node.position
             }
         }
@@ -1339,7 +1368,7 @@ extension InPlaySKScene {
     private func spawnShahedShield(anchor: CGPoint, offsets: [CGPoint]) {
         let hq = comboHQPoint()
         pendingShahedSpawns += offsets.count
-        let speed = Constants.Shahed.speed
+        let speed = randomShahedSpeed(variance: Constants.Shahed.formationSpeedVariance)
 
         for (i, offset) in offsets.enumerated() {
             let spawnPoint = CGPoint(
@@ -1360,17 +1389,20 @@ extension InPlaySKScene {
             let capturedWaypoints = waypoints
             let capturedCGPath = cgPath
             let capturedSpeed = speed
+            let capturedSway = randomShahedSwayProfile()
 
             run(SKAction.sequence([
                 SKAction.wait(forDuration: TimeInterval(i) * 0.04),
                 SKAction.run { [weak self] in
                     guard let self else { return }
-                    let drone = ShahedDroneEntity.create(flyingPath: flyingPath)
+                    let drone = ShahedDroneEntity.create(flyingPath: flyingPath, speed: capturedSpeed)
                     drone.isFormationFlight = true
 
                     if let flight = drone.component(ofType: FlyingProjectileComponent.self) {
                         flight.behavior = GKBehavior()
                         flight.maxSpeed = 0
+                        flight.speed = 0
+                        flight.maxAcceleration = 0
                     }
 
                     drone.addComponent(AltitudeComponent(altitude: .low))
@@ -1396,11 +1428,12 @@ extension InPlaySKScene {
                         )
 
                         var lastPos = capturedWaypoints[0]
-                        let rotateAction = SKAction.customAction(withDuration: followAction.duration) { node, _ in
+                        let rotateAction = SKAction.customAction(withDuration: followAction.duration) { node, elapsed in
                             let dx = node.position.x - lastPos.x
                             let dy = node.position.y - lastPos.y
                             if dx * dx + dy * dy > 0.5 {
-                                node.zRotation = atan2(dy, dx) - .pi / 2
+                                let baseRotation = atan2(dy, dx) - .pi / 2
+                                node.zRotation = baseRotation + shahedVisualSway(capturedSway, elapsed: CGFloat(elapsed))
                                 lastPos = node.position
                             }
                         }

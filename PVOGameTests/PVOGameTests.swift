@@ -41,6 +41,17 @@ final class PVOGameTests: XCTestCase {
         return AttackDroneEntity(damage: 1, speed: 500, imageName: "Drone", flyingPath: path)
     }
 
+    private func makeStats(for type: TowerType) -> TowerStatsComponent {
+        TowerStatsComponent(
+            towerType: type,
+            range: type.baseRange,
+            fireRate: type.baseFireRate,
+            damage: type.baseDamage,
+            reachableAltitudes: type.reachableAltitudes,
+            cost: type.cost
+        )
+    }
+
     private func advanceScene(
         _ scene: InPlaySKScene,
         seconds: TimeInterval,
@@ -125,9 +136,9 @@ final class PVOGameTests: XCTestCase {
         )
         let level = LevelDefinition(
             gridLayout: [
-                [0, 1, 0, 0],
-                [0, 1, 0, 0],
-                [0, 1, 0, 0],
+                [0, 2, 0, 0],
+                [0, 2, 0, 0],
+                [0, 2, 0, 0],
                 [0, 3, 0, 0],
             ],
             dronePaths: [],
@@ -136,10 +147,10 @@ final class PVOGameTests: XCTestCase {
         )
         grid.loadLevel(level)
         XCTAssertEqual(grid.cell(atRow: 0, col: 0)?.terrain, .ground)
-        XCTAssertEqual(grid.cell(atRow: 0, col: 1)?.terrain, .flightPath)
+        XCTAssertEqual(grid.cell(atRow: 0, col: 1)?.terrain, .blocked)
         XCTAssertEqual(grid.cell(atRow: 3, col: 1)?.terrain, .headquarters)
 
-        // Can't place on flight path
+        // Can't place on blocked terrain
         XCTAssertFalse(grid.canPlaceTower(atRow: 0, col: 1))
         // Can't place on HQ
         XCTAssertFalse(grid.canPlaceTower(atRow: 3, col: 1))
@@ -169,7 +180,7 @@ final class PVOGameTests: XCTestCase {
 
     // MARK: - Tower Stats Tests
 
-    func testTowerStatsUpgrade() {
+    func testTowerStatsInitialValuesAndDurability() {
         let stats = TowerStatsComponent(
             towerType: .autocannon,
             range: 100,
@@ -179,22 +190,18 @@ final class PVOGameTests: XCTestCase {
             cost: 100
         )
         XCTAssertEqual(stats.level, 1)
+        XCTAssertEqual(stats.range, 100)
+        XCTAssertEqual(stats.fireRate, 8)
+        XCTAssertEqual(stats.damage, 1)
+        XCTAssertFalse(stats.isDisabled)
 
-        let cost = stats.upgrade()
-        XCTAssertEqual(stats.level, 2)
-        XCTAssertGreaterThan(cost, 0)
-        XCTAssertGreaterThan(stats.range, 100)
-        XCTAssertGreaterThan(stats.fireRate, 8)
+        stats.takeBombDamage(2)
+        XCTAssertFalse(stats.isDisabled)
+        stats.takeBombDamage(1)
+        XCTAssertTrue(stats.isDisabled)
 
-        let cost2 = stats.upgrade()
-        XCTAssertEqual(stats.level, 3)
-        XCTAssertGreaterThan(cost2, 0)
-        XCTAssertTrue(stats.reachableAltitudes.contains(.high)) // autocannon gets .high at level 3
-
-        // Can't upgrade past level 3
-        let cost3 = stats.upgrade()
-        XCTAssertEqual(cost3, 0)
-        XCTAssertEqual(stats.level, 3)
+        stats.fullRepair()
+        XCTAssertFalse(stats.isDisabled)
     }
 
     func testTowerTypeCosts() {
@@ -237,19 +244,20 @@ final class PVOGameTests: XCTestCase {
     }
 
     func testTowerRangeIndicator() {
+        let (scene, _) = makeScene()
         let tower = TowerEntity(
             towerType: .samLauncher,
             at: (row: 5, col: 3),
             worldPosition: CGPoint(x: 100, y: 200)
         )
-        let spriteNode = tower.component(ofType: SpriteComponent.self)!.spriteNode
-        let baseChildren = spriteNode.children.count // ammo dots for S-300
+        scene.addEntity(tower)
+        let baseChildren = scene.children.count
 
         tower.showRangeIndicator()
-        XCTAssertEqual(spriteNode.children.count, baseChildren + 1) // + range circle
+        XCTAssertEqual(scene.children.count, baseChildren + 1) // + range circle
 
         tower.hideRangeIndicator()
-        XCTAssertEqual(spriteNode.children.count, baseChildren)
+        XCTAssertEqual(scene.children.count, baseChildren)
     }
 
     // MARK: - Altitude Tests
@@ -479,6 +487,29 @@ final class PVOGameTests: XCTestCase {
         XCTAssertNotNil(drone.component(ofType: FlyingProjectileComponent.self))
     }
 
+    func testShahedFactoryAppliesRequestedSpeedAndHealth() {
+        let path = FlyingPath(
+            topLevel: 844,
+            bottomLevel: 0,
+            leadingLevel: 0,
+            trailingLevel: 390,
+            startLevel: 844,
+            endLevel: 0,
+            pathGenerator: { _ in
+                [vector_float2(x: 195, y: 844), vector_float2(x: 195, y: 0)]
+            }
+        )
+        let requestedSpeed: CGFloat = 61
+        let drone = ShahedDroneEntity.create(flyingPath: path, speed: requestedSpeed)
+        let flight = drone.component(ofType: FlyingProjectileComponent.self)
+
+        XCTAssertEqual(drone.speed, requestedSpeed)
+        XCTAssertEqual(drone.health, Constants.Shahed.health)
+        XCTAssertEqual(drone.maxHealth, Constants.Shahed.health)
+        XCTAssertEqual(CGFloat(flight?.maxSpeed ?? 0), requestedSpeed, accuracy: 0.001)
+        XCTAssertEqual(CGFloat(flight?.speed ?? 0), requestedSpeed, accuracy: 0.001)
+    }
+
     func testDroneIsHitMarking() {
         let drone = makeDetachedDrone()
         XCTAssertFalse(drone.isHit)
@@ -671,7 +702,7 @@ final class PVOGameTests: XCTestCase {
     }
 
     func testAutocannonAccuracyVsMicro() {
-        XCTAssertEqual(TowerType.autocannon.accuracy(against: .micro), 0.05)
+        XCTAssertEqual(TowerType.autocannon.accuracy(against: .micro), 0.22)
     }
 
     func testCiwsAccuracyVsRegular() {
@@ -679,13 +710,15 @@ final class PVOGameTests: XCTestCase {
     }
 
     func testCiwsAccuracyVsMicro() {
-        XCTAssertEqual(TowerType.ciws.accuracy(against: .micro), 0.15)
+        XCTAssertEqual(TowerType.ciws.accuracy(against: .micro), 0.35)
     }
 
-    func testRocketTowersAlwaysHit() {
+    func testRocketTowerAccuracy() {
         for altitude in DroneAltitude.allCases {
-            XCTAssertEqual(TowerType.samLauncher.accuracy(against: altitude), 1.0)
-            XCTAssertEqual(TowerType.interceptor.accuracy(against: altitude), 1.0)
+            let expectedSam: CGFloat = altitude == .cruise ? 0.90 : 1.0
+            let expectedInterceptor: CGFloat = altitude == .cruise ? 0.80 : 1.0
+            XCTAssertEqual(TowerType.samLauncher.accuracy(against: altitude), expectedSam)
+            XCTAssertEqual(TowerType.interceptor.accuracy(against: altitude), expectedInterceptor)
             XCTAssertEqual(TowerType.radar.accuracy(against: altitude), 1.0)
         }
     }
@@ -722,7 +755,7 @@ final class PVOGameTests: XCTestCase {
         XCTAssertNotNil(zu)
 
         let target = scene.bestBombingTarget()
-        XCTAssertNil(target, "S-300 covered by ZU should not be a valid bombing target")
+        XCTAssertTrue(target === sam, "Covered S-300 is still targeted when no uncovered high-priority target exists")
     }
 
     func testBombingTargetDisabledZUDoesNotCover() {
@@ -758,57 +791,47 @@ final class PVOGameTests: XCTestCase {
     // MARK: - Wave Mine Layer Tests
 
     func testSamLauncherMagazine() {
-        let stats = TowerStatsComponent(
-            towerType: .samLauncher,
-            range: 200, fireRate: 1.0, damage: 3,
-            reachableAltitudes: [.low, .medium, .high, .ballistic],
-            cost: 350
-        )
+        let stats = makeStats(for: .samLauncher)
         XCTAssertEqual(stats.magazineAmmo, 4)
+        XCTAssertEqual(stats.magazineCapacity, 4)
+        XCTAssertEqual(stats.loadedMagazineSlotIndices(), [0, 1, 2, 3])
         XCTAssertFalse(stats.isReloading)
 
         // Consume all 4 rounds
-        for i in (1...4).reversed() {
-            XCTAssertEqual(stats.magazineAmmo, i)
-            XCTAssertTrue(stats.consumeAmmo())
+        for slotIndex in 0..<4 {
+            XCTAssertEqual(stats.magazineAmmo, 4 - slotIndex)
+            XCTAssertEqual(stats.consumeAmmo(), slotIndex)
         }
         XCTAssertEqual(stats.magazineAmmo, 0)
         XCTAssertTrue(stats.isReloading)
 
-        // Can't fire while reloading
-        XCTAssertFalse(stats.consumeAmmo())
+        // Can't fire when no loaded silo remains.
+        XCTAssertNil(stats.consumeAmmo())
 
         // Tick reload timer partially
-        stats.updateMagazineReload(deltaTime: 6.0)
-        XCTAssertTrue(stats.isReloading) // 6s < 12s
+        stats.updateMagazineReload(deltaTime: 4.0)
+        XCTAssertTrue(stats.isReloading) // 4s < 8s
         XCTAssertEqual(stats.reloadProgress, 0.5, accuracy: 0.01)
+        XCTAssertEqual(stats.magazineAmmo, 0)
 
-        // Complete reload
-        stats.updateMagazineReload(deltaTime: 6.0)
-        XCTAssertFalse(stats.isReloading)
-        XCTAssertEqual(stats.magazineAmmo, 4)
+        // Complete one-round reload; remaining empty silos continue one at a time.
+        stats.updateMagazineReload(deltaTime: 4.0)
+        XCTAssertTrue(stats.isReloading)
+        XCTAssertEqual(stats.magazineAmmo, 1)
+        XCTAssertTrue(stats.isMagazineSlotLoaded(0))
+        XCTAssertFalse(stats.isMagazineSlotLoaded(1))
 
         // Non-magazine tower has nil ammo
-        let autoStats = TowerStatsComponent(
-            towerType: .autocannon,
-            range: 120, fireRate: 8, damage: 1,
-            reachableAltitudes: [.low, .medium, .micro],
-            cost: 100
-        )
+        let autoStats = makeStats(for: .autocannon)
         XCTAssertNil(autoStats.magazineAmmo)
         XCTAssertFalse(autoStats.isReloading)
-        XCTAssertFalse(autoStats.consumeAmmo())
+        XCTAssertNil(autoStats.consumeAmmo())
     }
 
     func testSamLauncherReplenishMagazine() {
-        let stats = TowerStatsComponent(
-            towerType: .samLauncher,
-            range: 200, fireRate: 1.0, damage: 3,
-            reachableAltitudes: [.low, .medium, .high, .ballistic],
-            cost: 350
-        )
+        let stats = makeStats(for: .samLauncher)
         // Deplete magazine
-        for _ in 0..<4 { stats.consumeAmmo() }
+        for _ in 0..<4 { _ = stats.consumeAmmo() }
         XCTAssertTrue(stats.isReloading)
 
         // Replenish instantly
@@ -818,35 +841,39 @@ final class PVOGameTests: XCTestCase {
     }
 
     func testInterceptorMagazine() {
-        let stats = TowerStatsComponent(
-            towerType: .interceptor,
-            range: 150, fireRate: 2.0, damage: 2,
-            reachableAltitudes: [.low, .medium, .high, .ballistic],
-            cost: Constants.TowerDefense.interceptorCost
-        )
-        XCTAssertEqual(stats.magazineAmmo, 6)
+        let stats = makeStats(for: .interceptor)
+        XCTAssertEqual(stats.magazineAmmo, 16)
+        XCTAssertEqual(stats.magazineCapacity, 16)
+        XCTAssertEqual(stats.loadedMagazineSlotIndices(), Array(0..<16))
         XCTAssertFalse(stats.isReloading)
 
-        // Consume all 6 rounds
-        for i in (1...6).reversed() {
-            XCTAssertEqual(stats.magazineAmmo, i)
-            XCTAssertTrue(stats.consumeAmmo())
-        }
-        XCTAssertEqual(stats.magazineAmmo, 0)
+        XCTAssertTrue(stats.consumeAmmo(slotIndex: 0))
+        XCTAssertTrue(stats.isReloading)
+        XCTAssertTrue(stats.consumeAmmo(slotIndex: 1))
+        XCTAssertEqual(stats.magazineAmmo, 14)
+
+        // Complete one slot while another empty slot starts reloading.
+        stats.updateMagazineReload(deltaTime: 5.0)
+        XCTAssertEqual(stats.magazineAmmo, 15)
+        XCTAssertTrue(stats.isMagazineSlotLoaded(0))
+        XCTAssertFalse(stats.isMagazineSlotLoaded(1))
         XCTAssertTrue(stats.isReloading)
 
-        // Can't fire while reloading
-        XCTAssertFalse(stats.consumeAmmo())
+        // A loaded slot can still fire while another slot is reloading.
+        XCTAssertTrue(stats.consumeAmmo(slotIndex: 2))
+        XCTAssertEqual(stats.magazineAmmo, 14)
+    }
 
-        // Tick reload timer partially
-        stats.updateMagazineReload(deltaTime: 4.0)
-        XCTAssertTrue(stats.isReloading) // 4s < 8s
-        XCTAssertEqual(stats.reloadProgress, 0.5, accuracy: 0.01)
+    func testPhysicalRocketMagazineCapacityDoesNotGrowBeyondSpriteSilos() {
+        let sam = makeStats(for: .samLauncher)
+        sam.addMagazineCapacity(3)
+        XCTAssertEqual(sam.magazineCapacity, 4)
+        XCTAssertEqual(sam.magazineAmmo, 4)
 
-        // Complete reload
-        stats.updateMagazineReload(deltaTime: 4.0)
-        XCTAssertFalse(stats.isReloading)
-        XCTAssertEqual(stats.magazineAmmo, 6)
+        let interceptor = makeStats(for: .interceptor)
+        interceptor.addMagazineCapacity(3)
+        XCTAssertEqual(interceptor.magazineCapacity, 16)
+        XCTAssertEqual(interceptor.magazineAmmo, 16)
     }
 
     func testWaveDefinitionMineLayerCount() {

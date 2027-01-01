@@ -1165,34 +1165,11 @@ final class HeavyDroneEntity: AttackDroneEntity {
     // MARK: - Death / cleanup
 
     override func didHit() {
-        isHit = true
         offscreenIndicator?.removeFromParent()
         offscreenIndicator = nil
 
-        let physicBody = component(ofType: GeometryComponent.self)?.geometryNode.physicsBody
-        physicBody?.contactTestBitMask = 0
-        physicBody?.categoryBitMask = 0
-
-        if let spriteNode = component(ofType: SpriteComponent.self)?.spriteNode {
-            let flash = SKShapeNode(circleOfRadius: 16)
-            flash.fillColor = .orange
-            flash.strokeColor = .clear
-            flash.position = spriteNode.position
-            flash.zPosition = (spriteNode.scene as? InPlaySKScene)?.isNightWave == true
-                ? Constants.NightWave.nightEffectZPosition
-                : 55
-            flash.alpha = 0.9
-            spriteNode.scene?.addChild(flash)
-
-            let expand = SKAction.scale(to: 3.0, duration: 0.25)
-            let fade = SKAction.fadeOut(withDuration: 0.25)
-            flash.run(SKAction.sequence([SKAction.group([expand, fade]), SKAction.removeFromParent()]))
-
-            spriteNode.run(SKAction.sequence([
-                SKAction.fadeOut(withDuration: 0.15),
-                SKAction.run { [weak self] in self?.removeFromParent() }
-            ]))
-        }
+        enterDestroyedState()
+        scheduleSilentRemovalAfterHit()
     }
 
     override func reachedDestination() {

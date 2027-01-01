@@ -222,6 +222,132 @@ extension InPlaySKScene {
         }
     }
 
+    // MARK: - Gunfire Feedback
+
+    func spawnBulletHitFeedback(at position: CGPoint) {
+        let zPos = isNightWave ? Constants.NightWave.nightEffectZPosition : 50
+        let flashColor = isNightWave
+            ? UIColor(red: 1.0, green: 0.28, blue: 0.12, alpha: 1.0)
+            : UIColor(red: 1.0, green: 0.86, blue: 0.32, alpha: 1.0)
+
+        let flash = SKSpriteNode(texture: TowerTargetingComponent.poolTracerTexture)
+        flash.size = CGSize(width: 5, height: 5)
+        flash.position = position
+        flash.zPosition = zPos
+        flash.color = flashColor
+        flash.colorBlendFactor = 1.0
+        flash.alpha = 0.95
+        flash.blendMode = .add
+        addChild(flash)
+        flash.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: 2.0, duration: 0.07),
+                SKAction.fadeOut(withDuration: 0.07)
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        for _ in 0..<2 {
+            spawnBulletSpark(at: position, color: flashColor, zPosition: zPos + 0.1, distance: 7...13, length: 4...7)
+        }
+    }
+
+    func spawnBulletMissFeedback(at position: CGPoint, towerType: TowerType) {
+        let zPos = isNightWave ? Constants.NightWave.nightEffectZPosition : 49
+        let burstColor = bulletFeedbackColor(for: towerType)
+
+        let ring = SKShapeNode(circleOfRadius: 3.5)
+        ring.position = position
+        ring.zPosition = zPos
+        ring.strokeColor = burstColor.withAlphaComponent(isNightWave ? 0.8 : 0.55)
+        ring.fillColor = .clear
+        ring.lineWidth = 1.0
+        ring.glowWidth = isNightWave ? 2.0 : 0.8
+        ring.blendMode = .add
+        addChild(ring)
+        ring.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: isNightWave ? 2.2 : 1.8, duration: 0.11),
+                SKAction.fadeOut(withDuration: 0.11)
+            ]),
+            SKAction.removeFromParent()
+        ]))
+
+        let puff = acquireSmokePuff()
+        puff.texture = AnimationTextureCache.shared.smokePuffGray ?? AnimationTextureCache.shared.smokePuff ?? Self.sharedSmokePuffTexture
+        puff.size = CGSize(width: 8, height: 8)
+        puff.position = CGPoint(
+            x: position.x + CGFloat.random(in: -2...2),
+            y: position.y + CGFloat.random(in: -2...2)
+        )
+        puff.zPosition = zPos - 0.1
+        puff.color = UIColor(white: 0.72, alpha: 1.0)
+        puff.colorBlendFactor = 0.65
+        puff.alpha = isNightWave ? 0.30 : 0.24
+        puff.blendMode = .alpha
+        addChild(puff)
+        puff.run(SKAction.sequence([
+            SKAction.group([
+                SKAction.scale(to: 1.9, duration: 0.20),
+                SKAction.fadeOut(withDuration: 0.20)
+            ]),
+            SKAction.run { [weak self, weak puff] in
+                guard let self, let puff else { return }
+                self.releaseSmokePuff(puff)
+            }
+        ]))
+
+        for _ in 0..<3 {
+            spawnBulletSpark(at: position, color: burstColor, zPosition: zPos + 0.1, distance: 9...17, length: 5...9)
+        }
+    }
+
+    private func spawnBulletSpark(
+        at position: CGPoint,
+        color: UIColor,
+        zPosition: CGFloat,
+        distance: ClosedRange<CGFloat>,
+        length: ClosedRange<CGFloat>
+    ) {
+        let angle = CGFloat.random(in: 0...(CGFloat.pi * 2))
+        let spark = SKSpriteNode(texture: TowerTargetingComponent.poolTracerTexture)
+        spark.size = CGSize(width: 1.2, height: CGFloat.random(in: length))
+        spark.position = position
+        spark.zPosition = zPosition
+        spark.zRotation = angle - .pi / 2
+        spark.color = color
+        spark.colorBlendFactor = 1.0
+        spark.alpha = isNightWave ? 0.88 : 0.72
+        spark.blendMode = .add
+        addChild(spark)
+
+        let travel = CGFloat.random(in: distance)
+        let move = SKAction.moveBy(x: cos(angle) * travel, y: sin(angle) * travel, duration: 0.13)
+        move.timingMode = .easeOut
+        spark.run(SKAction.sequence([
+            SKAction.group([
+                move,
+                SKAction.fadeOut(withDuration: 0.13),
+                SKAction.scaleY(to: 0.35, duration: 0.13)
+            ]),
+            SKAction.removeFromParent()
+        ]))
+    }
+
+    private func bulletFeedbackColor(for towerType: TowerType) -> UIColor {
+        if isNightWave {
+            return UIColor(red: 1.0, green: 0.24, blue: 0.10, alpha: 1.0)
+        }
+        switch towerType {
+        case .ciws:
+            return UIColor(red: 1.0, green: 0.44, blue: 0.10, alpha: 1.0)
+        case .gepard:
+            return UIColor(red: 1.0, green: 0.72, blue: 0.20, alpha: 1.0)
+        default:
+            return UIColor(red: 1.0, green: 0.84, blue: 0.28, alpha: 1.0)
+        }
+    }
+
     // MARK: - Node Pools
 
     func acquireTracer() -> SKSpriteNode {
