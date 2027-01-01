@@ -83,6 +83,7 @@
 		E973200129BF818600BD198A /* MiniGun.swift in Sources */ = {isa = PBXBuildFile; fileRef = E973200029BF818600BD198A /* MiniGun.swift */; };
 		E973200429BF8D3D00BD198A /* CollisionDetectedInGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = E973200329BF8D3D00BD198A /* CollisionDetectedInGame.swift */; };
 		E9873F752939344500302524 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9873F742939344500302524 /* AppDelegate.swift */; };
+		A1B2C3D42F00000100000001 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F00000100000002 /* SceneDelegate.swift */; };
 		E9873F7D2939344500302524 /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9873F7C2939344500302524 /* GameViewController.swift */; };
 		E9873F8F2939344600302524 /* PVOGameTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9873F8E2939344600302524 /* PVOGameTests.swift */; };
 		E9873F992939344600302524 /* PVOGameUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9873F982939344600302524 /* PVOGameUITests.swift */; };
@@ -188,6 +189,8 @@
 		E973200329BF8D3D00BD198A /* CollisionDetectedInGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollisionDetectedInGame.swift; sourceTree = "<group>"; };
 		E9873F712939344500302524 /* PVOGame.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PVOGame.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9873F742939344500302524 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A1B2C3D42F00000100000002 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		A1B2C3D42F00000100000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E9873F7C2939344500302524 /* GameViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
 		E9873F8A2939344600302524 /* PVOGameTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PVOGameTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9873F8E2939344600302524 /* PVOGameTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PVOGameTests.swift; sourceTree = "<group>"; };
@@ -449,6 +452,8 @@
 				E95511C1293A361E000137C6 /* Components */,
 				E95511BE293A0619000137C6 /* Models */,
 				E9873F742939344500302524 /* AppDelegate.swift */,
+				A1B2C3D42F00000100000002 /* SceneDelegate.swift */,
+				A1B2C3D42F00000100000003 /* Info.plist */,
 				E9873F7C2939344500302524 /* GameViewController.swift */,
 				E95511C8293A7340000137C6 /* Assets.xcassets */,
 				E9731FEB29BDC96100BD198A /* Constants.swift */,
@@ -635,6 +640,7 @@
 				E9873FA82939E98900302524 /* UIView_Pin.swift in Sources */,
 				E96D79F5296474C400D47A57 /* AttackDroneEntity.swift in Sources */,
 				E9873F752939344500302524 /* AppDelegate.swift in Sources */,
+				A1B2C3D42F00000100000001 /* SceneDelegate.swift in Sources */,
 				E9BC12B229C0D93200BAC76F /* DickGun.swift in Sources */,
 				E95511D4293D0E72000137C6 /* InPlaySKScene.swift in Sources */,
 				848313676039A5C56B482EC4 /* GridMap.swift in Sources */,
@@ -851,6 +857,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PVOGame/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
@@ -878,6 +885,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = CUP6J8M2U4;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PVOGame/Info.plist;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = "";
 				INFOPLIST_KEY_UIStatusBarHidden = YES;

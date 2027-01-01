@@ -11,7 +11,7 @@ setup.
 | `sprites/CLAUDE.md` | `sprites/AGENTS.md` | Nested sprite-pipeline guidance for Codex. |
 | `.claude/hooks/rebuild-sim.sh` | `codex/hooks/rebuild-sim.sh` | Manual rebuild/install/relaunch helper. |
 | `.claude/hooks/restart-webui.sh` | `codex/hooks/restart-webui.sh` | Manual web UI restart helper. |
-| `.claude/settings.local.json` | This README | Claude permissions/hooks are not a Codex config format. |
+| `.claude/settings.json` | This README | Shared Claude hooks live in `.claude/settings.json`; Codex runs scripts manually. |
 
 ## Hook Behavior
 

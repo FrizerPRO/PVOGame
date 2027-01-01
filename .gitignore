@@ -11,6 +11,7 @@ xcuserdata/
 
 # Sprite generation: intermediate outputs and Python bytecode caches.
 # Tracked content (scripts, catalogue, plan) lives under sprites/ and is committed.
+sprites/.venv/
 sprites/generated_sprites/
 sprites/legacy/
 sprites/__pycache__/

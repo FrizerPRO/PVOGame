@@ -125,9 +125,9 @@ final class PVOGameTests: XCTestCase {
         )
         let level = LevelDefinition(
             gridLayout: [
-                [0, 1, 0, 0],
-                [0, 1, 0, 0],
-                [0, 1, 0, 0],
+                [0, 1, 2, 0],
+                [0, 1, 2, 0],
+                [0, 1, 2, 0],
                 [0, 3, 0, 0],
             ],
             dronePaths: [],
@@ -136,12 +136,12 @@ final class PVOGameTests: XCTestCase {
         )
         grid.loadLevel(level)
         XCTAssertEqual(grid.cell(atRow: 0, col: 0)?.terrain, .ground)
-        XCTAssertEqual(grid.cell(atRow: 0, col: 1)?.terrain, .flightPath)
+        XCTAssertEqual(grid.cell(atRow: 0, col: 1)?.terrain, .highGround)
+        XCTAssertEqual(grid.cell(atRow: 0, col: 2)?.terrain, .blocked)
         XCTAssertEqual(grid.cell(atRow: 3, col: 1)?.terrain, .headquarters)
 
-        // Can't place on flight path
-        XCTAssertFalse(grid.canPlaceTower(atRow: 0, col: 1))
-        // Can't place on HQ
+        XCTAssertTrue(grid.canPlaceTower(atRow: 0, col: 1))
+        XCTAssertFalse(grid.canPlaceTower(atRow: 0, col: 2))
         XCTAssertFalse(grid.canPlaceTower(atRow: 3, col: 1))
     }
 
@@ -169,7 +169,7 @@ final class PVOGameTests: XCTestCase {
 
     // MARK: - Tower Stats Tests
 
-    func testTowerStatsUpgrade() {
+    func testTowerStatsDurabilityAndRepair() {
         let stats = TowerStatsComponent(
             towerType: .autocannon,
             range: 100,
@@ -179,22 +179,15 @@ final class PVOGameTests: XCTestCase {
             cost: 100
         )
         XCTAssertEqual(stats.level, 1)
+        XCTAssertFalse(stats.isDisabled)
 
-        let cost = stats.upgrade()
-        XCTAssertEqual(stats.level, 2)
-        XCTAssertGreaterThan(cost, 0)
-        XCTAssertGreaterThan(stats.range, 100)
-        XCTAssertGreaterThan(stats.fireRate, 8)
+        stats.takeBombDamage(stats.maxDurability)
+        XCTAssertTrue(stats.isDisabled)
+        XCTAssertEqual(stats.durability, 0)
 
-        let cost2 = stats.upgrade()
-        XCTAssertEqual(stats.level, 3)
-        XCTAssertGreaterThan(cost2, 0)
-        XCTAssertTrue(stats.reachableAltitudes.contains(.high)) // autocannon gets .high at level 3
-
-        // Can't upgrade past level 3
-        let cost3 = stats.upgrade()
-        XCTAssertEqual(cost3, 0)
-        XCTAssertEqual(stats.level, 3)
+        stats.updateRepair(deltaTime: stats.repairTime)
+        XCTAssertFalse(stats.isDisabled)
+        XCTAssertEqual(stats.durability, stats.maxDurability)
     }
 
     func testTowerTypeCosts() {
@@ -855,5 +848,24 @@ final class PVOGameTests: XCTestCase {
 
         let wave3 = WaveDefinition.defaultWave(number: 3)
         XCTAssertEqual(wave3.mineLayerCount, 1) // Mine layers from wave 3+
+    }
+
+    // MARK: - Scene Lifecycle Tests
+
+    func testSceneDelegateRootViewController() {
+        let navigationController = SceneDelegate.makeRootViewController()
+        XCTAssertTrue(navigationController.isNavigationBarHidden)
+        XCTAssertTrue(navigationController.viewControllers.first is GameViewController)
+    }
+
+    func testInfoPlistContainsSceneManifest() {
+        let manifest = Bundle.main.object(forInfoDictionaryKey: "UIApplicationSceneManifest") as? [String: Any]
+        XCTAssertNotNil(manifest)
+
+        let configurations = manifest?["UISceneConfigurations"] as? [String: Any]
+        let applicationSessions = configurations?["UIWindowSceneSessionRoleApplication"] as? [[String: Any]]
+        let defaultSession = applicationSessions?.first
+        XCTAssertEqual(defaultSession?["UISceneConfigurationName"] as? String, AppDelegate.defaultSceneConfigurationName)
+        XCTAssertEqual(defaultSession?["UISceneDelegateClassName"] as? String, "PVOGame.SceneDelegate")
     }
 }

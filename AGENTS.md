@@ -39,12 +39,16 @@ electronic warfare threats.
 # Open in Xcode
 open PVOGame.xcodeproj
 
-# CLI build. Prefer iPhone 17 Pro when available.
-xcodebuild -project PVOGame.xcodeproj -scheme PVOGame \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
-
-# Rebuild, install, and relaunch on the simulator.
+# Rebuild, install, and relaunch on an available iPhone simulator.
+# Auto-selects a booted or newest iPhone; override with PVOGAME_SIMULATOR.
 codex/hooks/rebuild-sim.sh
+
+# CLI build.
+xcodebuild -project PVOGame.xcodeproj -scheme PVOGame \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build
+
+# Sprite pipeline Python dependencies.
+python3 -m venv sprites/.venv && sprites/.venv/bin/pip install -r sprites/requirements.txt
 ```
 
 ## Project Structure
@@ -75,6 +79,8 @@ PVOGame/
 ├── Guns/                # Legacy gun definitions, unused in TD mode
 ├── Constants.swift
 ├── AppDelegate.swift
+├── SceneDelegate.swift
+├── Info.plist
 └── GameViewController.swift
 ```
 
@@ -178,6 +184,6 @@ finished sprite into the app is a manual copy into
 - Open the outer `PVOGame.xcodeproj`.
 - Ignore the nested legacy project and nested legacy app directories unless
   explicitly asked to work there.
-- `xcodeproj` Ruby gem is installed for programmatic project updates.
+- `xcodeproj` Ruby gem (`Gemfile`) is used for programmatic project updates.
 - Legacy gun entities (`Guns/`, `GunEntity`, `PlayerControlComponent`) still
   compile but are unused in tower-defense mode.

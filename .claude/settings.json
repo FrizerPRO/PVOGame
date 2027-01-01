@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/mark-dirty.sh\""
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f /tmp/pvogame-dirty ]; then rm -f /tmp/pvogame-dirty; \"$CLAUDE_PROJECT_DIR/.claude/hooks/rebuild-sim.sh\"; fi; if [ -f /tmp/pvogame-webui-dirty ]; then rm -f /tmp/pvogame-webui-dirty; \"$CLAUDE_PROJECT_DIR/.claude/hooks/restart-webui.sh\"; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

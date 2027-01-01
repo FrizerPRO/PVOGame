@@ -4,9 +4,14 @@
 # the in-memory Python module in a running web UI server is stale.
 set -u
 
-PROJECT_DIR="/Users/frizer/Documents/Study/IOS/PVOGame"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DEFAULT_PORT=8765
 LOG="/tmp/pvogame-webui.log"
+PYTHON_BIN="$PROJECT_DIR/sprites/.venv/bin/python3"
+if [ ! -x "$PYTHON_BIN" ]; then
+    PYTHON_BIN="python3"
+fi
 
 cd "$PROJECT_DIR" || { echo "[ERROR] cannot cd to $PROJECT_DIR" >&2; exit 0; }
 
@@ -16,8 +21,6 @@ if [ -z "$PIDS" ]; then
     exit 0
 fi
 
-# Snapshot (pid, port) pairs before killing so restarted servers keep the same
-# URLs.
 INSTANCES=()
 for pid in $PIDS; do
     port=$(ps -p "$pid" -o command= 2>/dev/null \
@@ -46,7 +49,7 @@ sleep 1
 NEW_PIDS=()
 for inst in "${INSTANCES[@]}"; do
     port="${inst#*:}"
-    nohup python3 "$PROJECT_DIR/sprites/web_ui.py" --port "$port" --no-browser \
+    nohup "$PYTHON_BIN" "$PROJECT_DIR/sprites/web_ui.py" --port "$port" --no-browser \
         >>"$LOG" 2>&1 &
     new_pid=$!
     disown "$new_pid" 2>/dev/null || true

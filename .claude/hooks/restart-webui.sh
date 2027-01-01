@@ -8,9 +8,14 @@
 # polluting the model's context.
 set -u
 
-PROJECT_DIR="/Users/frizer/Documents/Study/IOS/PVOGame"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 DEFAULT_PORT=8765
 LOG="/tmp/pvogame-webui.log"
+PYTHON_BIN="$PROJECT_DIR/sprites/.venv/bin/python3"
+if [ ! -x "$PYTHON_BIN" ]; then
+    PYTHON_BIN="python3"
+fi
 
 cd "$PROJECT_DIR" || { echo "❌ cannot cd to $PROJECT_DIR" >&2; exit 0; }
 
@@ -20,8 +25,6 @@ if [ -z "$PIDS" ]; then
     exit 0
 fi
 
-# Snapshot (pid, port) pairs BEFORE killing — we need the ports for each
-# instance so every restarted server comes back on the same URL.
 INSTANCES=()
 for pid in $PIDS; do
     port=$(ps -p "$pid" -o command= 2>/dev/null \
@@ -34,7 +37,6 @@ done
 
 echo "  🔁 restarting ${#INSTANCES[@]} web_ui instance(s): ${INSTANCES[*]}" >&2
 
-# Kill all old PIDs (SIGTERM first, then SIGKILL after a grace period)
 for inst in "${INSTANCES[@]}"; do
     pid="${inst%%:*}"
     kill "$pid" 2>/dev/null || true
@@ -48,18 +50,16 @@ for inst in "${INSTANCES[@]}"; do
 done
 sleep 1
 
-# Launch fresh instances on their original ports. Detached + logs redirected.
 NEW_PIDS=()
 for inst in "${INSTANCES[@]}"; do
     port="${inst#*:}"
-    nohup python3 "$PROJECT_DIR/sprites/web_ui.py" --port "$port" --no-browser \
+    nohup "$PYTHON_BIN" "$PROJECT_DIR/sprites/web_ui.py" --port "$port" --no-browser \
         >>"$LOG" 2>&1 &
     new_pid=$!
     disown "$new_pid" 2>/dev/null || true
     NEW_PIDS+=("$new_pid:$port")
 done
 
-# Poll health for each instance, up to ~6 seconds total
 sleep 1
 ok=0
 for entry in "${NEW_PIDS[@]}"; do

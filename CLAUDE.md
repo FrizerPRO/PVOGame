@@ -107,6 +107,8 @@ PVOGame/
 │   └── DickGun.swift
 ├── Constants.swift      # All game balance constants, bitmasks, sizing
 ├── AppDelegate.swift
+├── SceneDelegate.swift
+├── Info.plist
 └── GameViewController.swift
 ```
 
@@ -183,9 +185,16 @@ InPlaySKScene (coordinator)
 # Open in Xcode
 open PVOGame.xcodeproj
 
-# CLI build (use iPhone 16 Pro or iPhone 17 Pro simulator)
+# Rebuild, install, and relaunch on an available iPhone simulator
+# (auto-selects booted or newest iPhone; override with PVOGAME_SIMULATOR)
+codex/hooks/rebuild-sim.sh
+
+# CLI build
 xcodebuild -project PVOGame.xcodeproj -scheme PVOGame \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build
+
+# Sprite pipeline Python dependencies
+python3 -m venv sprites/.venv && sprites/.venv/bin/pip install -r sprites/requirements.txt
 ```
 
 ## Sprite Generation Pipeline
@@ -210,6 +219,6 @@ Copying into `PVOGame/Assets.xcassets/<name>.imageset/` is manual.
 ## Important Notes
 - Open the **outer** `PVOGame.xcodeproj`, NOT the nested legacy one at `PVOGame/PVOGame.xcodeproj`
 - The nested `PVOGame/PVOGame/PVOGame/` directory is a legacy remnant — ignore it
-- `xcodeproj` Ruby gem is installed for programmatic project file updates
+- `xcodeproj` Ruby gem (`Gemfile`) is used for programmatic project file updates
 - When adding files via xcodeproj gem, use just the filename (not relative path) for groups with `path` set
 - Legacy gun entities (Guns/, GunEntity, PlayerControlComponent) still compile but are unused in TD mode

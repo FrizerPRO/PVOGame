@@ -1,39 +1,79 @@
 #!/bin/bash
-# Rebuild PVOGame and relaunch it on the iPhone 17 Pro simulator.
+# Rebuild PVOGame and relaunch it on an available iOS Simulator.
 # Codex does not run Claude hooks automatically, so run this manually after
 # Swift, asset, or project-file edits when a simulator smoke test is useful.
 set -u
 
-PROJECT_DIR="/Users/frizer/Documents/Study/IOS/PVOGame"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SCHEME="PVOGame"
 BUNDLE_ID="Dick.PVOGame"
-DEVICE_NAME="iPhone 17 Pro"
+PREFERRED_DEVICE="${PVOGAME_SIMULATOR:-}"
 
 cd "$PROJECT_DIR" || { echo "[ERROR] cannot cd to $PROJECT_DIR" >&2; exit 0; }
 
-# Prefer an already-booted iPhone 17 Pro; fall back to any iPhone 17 Pro.
-SIM_ID=$(xcrun simctl list devices -j 2>/dev/null \
+SIM_INFO=$(xcrun simctl list devices -j 2>/dev/null \
   | /usr/bin/python3 -c '
-import json, sys
+import json, re, sys
+
 try:
     data = json.load(sys.stdin)
 except Exception:
     sys.exit(0)
-name = sys.argv[1]
-booted = None
-any_ = None
-for _, arr in data.get("devices", {}).items():
-    for d in arr:
-        if d.get("isAvailable") and d.get("name") == name:
-            if d.get("state") == "Booted":
-                booted = d["udid"]
-            elif any_ is None:
-                any_ = d["udid"]
-print(booted or any_ or "")
-' "$DEVICE_NAME")
+
+preferred = sys.argv[1].strip() if len(sys.argv) > 1 else ""
+
+def runtime_version(runtime_id):
+    m = re.search(r"iOS-(\d+)-(\d+)", runtime_id)
+    return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+
+iphones = []
+for runtime_id, devices in data.get("devices", {}).items():
+    if "iOS" not in runtime_id:
+        continue
+    ver = runtime_version(runtime_id)
+    for d in devices:
+        if not d.get("isAvailable"):
+            continue
+        name = d.get("name", "")
+        if "iPhone" not in name:
+            continue
+        iphones.append((ver, d.get("state") == "Booted", name, d["udid"]))
+
+if not iphones:
+    sys.exit(0)
+
+chosen = None
+if preferred:
+    matches = [x for x in iphones if x[2] == preferred]
+    if matches:
+        matches.sort(key=lambda x: (x[1], x[0]), reverse=True)
+        chosen = matches[0]
+
+if chosen is None:
+    booted = [x for x in iphones if x[1]]
+    if booted:
+        booted.sort(key=lambda x: x[0], reverse=True)
+        chosen = booted[0]
+
+if chosen is None:
+    p17 = [x for x in iphones if x[2] == "iPhone 17 Pro"]
+    if p17:
+        p17.sort(key=lambda x: x[0], reverse=True)
+        chosen = p17[0]
+
+if chosen is None:
+    iphones.sort(key=lambda x: x[0], reverse=True)
+    chosen = iphones[0]
+
+print(f"{chosen[3]}\t{chosen[2]}")
+' "$PREFERRED_DEVICE")
+
+SIM_ID="${SIM_INFO%%	*}"
+DEVICE_NAME="${SIM_INFO#*	}"
 
 if [ -z "$SIM_ID" ]; then
-    echo "[ERROR] No \"$DEVICE_NAME\" simulator found" >&2
+    echo "[ERROR] No available iPhone simulator found" >&2
     exit 0
 fi
 
@@ -69,6 +109,20 @@ if [ ! -d "$APP_PATH" ]; then
     exit 0
 fi
 
+open_simulator_gui() {
+    local dev_dir xcode_app
+    dev_dir="$(xcode-select -p 2>/dev/null || true)"
+    xcode_app="${dev_dir%/Contents/Developer}"
+    # Xcode 27+ uses DeviceHub.app; Xcode 26 and earlier use Simulator.app.
+    if [ -d "$xcode_app/Contents/Applications/DeviceHub.app" ]; then
+        open "$xcode_app/Contents/Applications/DeviceHub.app" >/dev/null 2>&1 || true
+    elif [ -d "$dev_dir/Applications/Simulator.app" ]; then
+        open "$dev_dir/Applications/Simulator.app" >/dev/null 2>&1 || true
+    else
+        open -a Simulator >/dev/null 2>&1 || true
+    fi
+}
+
 xcrun simctl boot "$SIM_ID" >/dev/null 2>&1 || true
 xcrun simctl terminate "$SIM_ID" "$BUNDLE_ID" >/dev/null 2>&1 || true
 if ! xcrun simctl install "$SIM_ID" "$APP_PATH" >/dev/null 2>&1; then
@@ -76,8 +130,8 @@ if ! xcrun simctl install "$SIM_ID" "$APP_PATH" >/dev/null 2>&1; then
     exit 0
 fi
 if xcrun simctl launch "$SIM_ID" "$BUNDLE_ID" >/dev/null 2>&1; then
-    open -a Simulator >/dev/null 2>&1 || true
-    echo "[OK] PVOGame reinstalled and relaunched" >&2
+    open_simulator_gui
+    echo "[OK] PVOGame reinstalled and relaunched on $DEVICE_NAME" >&2
 else
     echo "[WARN] install ok, launch failed" >&2
 fi
