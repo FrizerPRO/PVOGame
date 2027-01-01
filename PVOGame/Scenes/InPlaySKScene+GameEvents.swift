@@ -124,7 +124,7 @@ extension InPlaySKScene {
             // Shahed-136 is a 50kg-warhead loitering munition — when it reaches
             // HQ it actually detonates. Without this branch it leaks silently
             // (no boom, no shake) which makes the impact invisible.
-            lives -= 1
+            lives -= Constants.Shahed.hqDamage
             if let pos = drone?.component(ofType: SpriteComponent.self)?.spriteNode.position {
                 spawnBombExplosion(at: pos)
             }

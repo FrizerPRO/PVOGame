@@ -21,14 +21,14 @@ final class ShahedDroneEntity: AttackDroneEntity {
     }
 
     /// Factory: create a Shahed with proper visuals.
-    static func create(flyingPath: FlyingPath) -> ShahedDroneEntity {
+    static func create(flyingPath: FlyingPath, health: Int = Constants.Shahed.health) -> ShahedDroneEntity {
         let drone = ShahedDroneEntity(
             damage: 1,
             speed: Constants.Shahed.speed,
             imageName: "Drone",
             flyingPath: flyingPath
         )
-        drone.configureHealth(Constants.Shahed.health)
+        drone.configureHealth(max(1, health))
 
         if let spriteNode = drone.component(ofType: SpriteComponent.self)?.spriteNode {
             // Use generated texture if available, otherwise fallback to colored square

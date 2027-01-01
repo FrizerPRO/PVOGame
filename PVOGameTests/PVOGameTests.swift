@@ -963,6 +963,13 @@ final class PVOGameTests: XCTestCase {
         XCTAssertFalse(level.abilitiesEnabled)
         XCTAssertEqual(level.waves.count, 3)
         XCTAssertEqual(level.startingResources, 200)
+        XCTAssertEqual(level.waveCompletionBonus, 30)
+        XCTAssertEqual(Constants.Shahed.hqDamage, 2)
+        let totalShaheds = level.waves.reduce(0) { $0 + $1.shahedCount }
+        let maxTotalDP = level.startingResources
+            + totalShaheds * Constants.Shahed.reward
+            + max(0, level.waves.count - 1) * level.waveCompletionBonus
+        XCTAssertLessThanOrEqual(maxTotalDP, 700)
         let hasConcealed = level.gridLayout.flatMap { $0 }.contains(CellTerrain.concealed.rawValue)
         XCTAssertFalse(hasConcealed)
         XCTAssertEqual(CampaignManager.shared.levels.first?.waveCount, 3)

@@ -80,7 +80,8 @@ extension InPlaySKScene {
         let altitude: DroneAltitude = .low
         let flightPath = DroneFlightPath(waypoints: waypoints, altitude: altitude, spawnEdge: .top)
         let flyingPath = flightPath.toFlyingPath()
-        let drone = ShahedDroneEntity.create(flyingPath: flyingPath)
+        let health = waveManager?.currentWaveDef?.droneHealth ?? Constants.Shahed.health
+        let drone = ShahedDroneEntity.create(flyingPath: flyingPath, health: health)
         drone.targetSettlement = targetSettlement
         drone.targetRefinery = targetRefinery
 
@@ -281,7 +282,8 @@ extension InPlaySKScene {
                 SKAction.wait(forDuration: TimeInterval(i) * Constants.Shahed.formationStagger),
                 SKAction.run { [weak self] in
                     guard let self else { return }
-                    let drone = ShahedDroneEntity.create(flyingPath: capturedPath)
+                    let health = self.waveManager?.currentWaveDef?.droneHealth ?? Constants.Shahed.health
+                    let drone = ShahedDroneEntity.create(flyingPath: capturedPath, health: health)
                     drone.targetSettlement = capturedTargetSettlement
                     drone.targetRefinery = capturedTargetRefinery
                     drone.isFormationFlight = true

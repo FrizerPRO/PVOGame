@@ -664,7 +664,7 @@ extension InPlaySKScene {
         cleanupOffscreenIndicator()
         transitionToDay()
         activeSwarmClouds.removeAll()
-        let waveBonus = Constants.TowerDefense.waveCompletionBonus
+        let waveBonus = selectedLevel.waveCompletionBonus
         let settlementIncome = settlementManager?.totalWaveIncome() ?? 0
         economyManager.earn(waveBonus + settlementIncome)
 

@@ -574,7 +574,8 @@ class Constants{
         static let firstWave = 6
         static let speed: CGFloat = 50
         static let health = 2
-        static let reward = 8
+        static let hqDamage = 2
+        static let reward = 4
         static let scorePerKill = 30
         static let batchSize = 10      // drones per spawn batch
         static let spawnInterval: TimeInterval = 0.5  // between drones in a batch
