@@ -7,6 +7,7 @@
 
 import Foundation
 import CoreGraphics
+import UIKit
 
 class Constants{
     static let boundsBitMask : UInt32 = 0x1 << 1
@@ -58,10 +59,10 @@ class Constants{
         static let gunPanelTopInset: CGFloat = 100
         static let gunPanelHeight: CGFloat = 195
         static let gunCellSize = CGSize(width: 300, height: 170)
-        static let settingsButtonSize = CGSize(width: 36, height: 36)
-        static let settingsButtonInsets = CGPoint(x: 16, y: 24)
-        static let settingsMenuWidthRatio: CGFloat = 0.75
-        static let settingsMenuHeight: CGFloat = 270
+        static let settingsButtonSize = CGSize(width: 40, height: 36)
+        static let settingsButtonInsets = CGPoint(x: 16, y: 34)
+        static let settingsMenuWidthRatio: CGFloat = 0.78
+        static let settingsMenuHeight: CGFloat = 276
         static let defaultLives = 10
         static let scorePerDrone = 100
         static let scorePerMineLayerDrone = 250
@@ -144,7 +145,7 @@ class Constants{
         static let scorePerHarmMissile = 200
         static let resourcesPerHarmMissileKill = 40
 
-        static let hudFontName = "Menlo-Bold"
+        static let hudFontName = "DINAlternate-Bold"
         static let hudFontSize: CGFloat = 18
 
         static let defaultRocketType: RocketType = .standard
@@ -723,4 +724,52 @@ class Constants{
     static let towerBitMask: UInt32 = 0x1 << 7
     static let kamikazeBitMask: UInt32 = 0x1 << 8
     static let settlementBitMask: UInt32 = 0x1 << 9
+
+    // MARK: - Unified Tactical UI Design Tokens (see DESIGN.md)
+    struct UIPalette {
+        static let surfacePrimary      = UIColor(red: 0.086, green: 0.106, blue: 0.090, alpha: 0.95)
+        static let surfaceElevated     = UIColor(red: 0.133, green: 0.165, blue: 0.137, alpha: 0.96)
+        static let surfaceDisabled     = UIColor(red: 0.110, green: 0.125, blue: 0.112, alpha: 0.55)
+        static let borderSubtle        = UIColor(red: 0.243, green: 0.302, blue: 0.251, alpha: 1.0)
+        static let borderActive        = UIColor(red: 0.400, green: 0.769, blue: 0.427, alpha: 1.0)
+        static let borderInk           = UIColor(red: 0.102, green: 0.122, blue: 0.098, alpha: 1.0)
+        static let accentPrimary       = UIColor(red: 0.275, green: 0.620, blue: 0.306, alpha: 1.0)
+        static let accentPrimaryBright = UIColor(red: 0.455, green: 0.839, blue: 0.482, alpha: 1.0)
+        static let actionAmber         = UIColor(red: 0.929, green: 0.690, blue: 0.220, alpha: 1.0)
+        static let actionAmberText     = UIColor(red: 0.129, green: 0.102, blue: 0.051, alpha: 1.0)
+        static let actionNeutral       = UIColor(red: 0.804, green: 0.831, blue: 0.784, alpha: 1.0)
+        static let accentGold          = UIColor(red: 0.902, green: 0.745, blue: 0.290, alpha: 1.0)
+        static let danger              = UIColor(red: 0.788, green: 0.275, blue: 0.275, alpha: 1.0)
+        static let dangerBright        = UIColor(red: 0.941, green: 0.396, blue: 0.396, alpha: 1.0)
+        static let dangerSurface       = UIColor(red: 0.227, green: 0.122, blue: 0.122, alpha: 0.96)
+        static let textPrimary         = UIColor(red: 0.949, green: 0.957, blue: 0.933, alpha: 1.0)
+        static let textSecondary       = UIColor(red: 0.604, green: 0.659, blue: 0.608, alpha: 1.0)
+        static let backdrop            = UIColor(red: 0.055, green: 0.071, blue: 0.059, alpha: 0.82)
+        static let fontBold            = "DINAlternate-Bold"
+        static let fontRegular         = "AvenirNext-DemiBold"
+
+        /// Derives lighter highlight or darker shadow shades from a semantic token.
+        static func shaded(_ color: UIColor, factor: CGFloat, alpha: CGFloat? = nil) -> UIColor {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            color.getRed(&r, green: &g, blue: &b, alpha: &a)
+            let targetAlpha = alpha ?? a
+            if factor >= 1.0 {
+                let mix = min(1.0, factor - 1.0)
+                return UIColor(
+                    red: min(1.0, r + (1.0 - r) * mix),
+                    green: min(1.0, g + (1.0 - g) * mix),
+                    blue: min(1.0, b + (1.0 - b) * mix),
+                    alpha: targetAlpha
+                )
+            } else {
+                let scale = max(0.0, factor)
+                return UIColor(
+                    red: r * scale,
+                    green: g * scale,
+                    blue: b * scale,
+                    alpha: targetAlpha
+                )
+            }
+        }
+    }
 }

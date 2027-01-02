@@ -23,27 +23,27 @@ enum MilitaryAidType: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .funding:          return "ФИНАНСИРОВАНИЕ"
-        case .fortification:    return "ФОРТИФИКАЦИЯ"
-        case .airstrike:        return "АВИАУДАР"
-        case .repairAll:        return "РЕМОНТ"
-        case .shieldHQ:         return "ЩИТ ШТАБА"
-        case .reloadAll:        return "ПЕРЕЗАРЯДКА"
-        case .slowField:        return "РЭБ-ПОДАВЛЕНИЕ"
-        case .bonusWave:        return "ЛЁГКИЕ ЦЕЛИ"
+        case .funding:          return "FUNDING"
+        case .fortification:    return "FORTIFICATION"
+        case .airstrike:        return "AIRSTRIKE"
+        case .repairAll:        return "REPAIR ALL"
+        case .shieldHQ:         return "HQ SHIELD"
+        case .reloadAll:        return "RELOAD ALL"
+        case .slowField:        return "EW JAMMING"
+        case .bonusWave:        return "BONUS TARGETS"
         }
     }
 
     var description: String {
         switch self {
-        case .funding:          return "Мгновенно +200 DP"
-        case .fortification:    return "Штаб получает +5 HP"
-        case .airstrike:        return "Уничтожить 8 врагов на экране"
-        case .repairAll:        return "Починить все повреждённые башни"
-        case .shieldHQ:         return "Штаб неуязвим 1 волну"
-        case .reloadAll:        return "Мгновенно перезарядить все ЗРК"
-        case .slowField:        return "Замедлить всех врагов на 10с"
-        case .bonusWave:        return "5 бонусных дронов (по 50 DP)"
+        case .funding:          return "Instant +200 DP"
+        case .fortification:    return "HQ gains +5 HP"
+        case .airstrike:        return "Destroy 8 enemies on screen"
+        case .repairAll:        return "Repair all damaged towers"
+        case .shieldHQ:         return "HQ immune for 1 wave"
+        case .reloadAll:        return "Reload all SAM magazines"
+        case .slowField:        return "Slow all enemies for 10s"
+        case .bonusWave:        return "5 bonus drones (+50 DP each)"
         }
     }
 

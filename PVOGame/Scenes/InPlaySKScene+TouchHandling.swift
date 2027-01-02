@@ -522,10 +522,10 @@ extension InPlaySKScene {
             upgradeBtn.addChild(upgradeLabel)
             panel.addChild(upgradeBtn)
         } else if settlement.isDestroyed {
-            let destroyedLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-            destroyedLabel.text = "ЗНИЩЕНО"
+            let destroyedLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+            destroyedLabel.text = "DESTROYED"
             destroyedLabel.fontSize = 10
-            destroyedLabel.fontColor = .red
+            destroyedLabel.fontColor = Constants.UIPalette.dangerBright
             destroyedLabel.verticalAlignmentMode = .center
             panel.addChild(destroyedLabel)
         } else {
@@ -581,17 +581,16 @@ extension InPlaySKScene {
         panel.zPosition = 97
         panel.position = CGPoint(x: pos.x, y: pos.y + 45)
 
-        let sellBtn = SKSpriteNode(color: .systemRed, size: CGSize(width: 60, height: 24))
-        sellBtn.name = "sellButton"
-        sellBtn.position = .zero
-        let sellLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        sellLabel.text = "SELL \(stats.sellValue)"
-        sellLabel.fontSize = 10
-        sellLabel.fontColor = .white
-        sellLabel.verticalAlignmentMode = .center
-        sellLabel.name = "sellButton"
-        sellBtn.addChild(sellLabel)
-        panel.addChild(sellBtn)
+        let sellPair = makeTacticalButton(
+            title: "SELL +\(stats.sellValue)",
+            role: .destructive,
+            size: CGSize(width: 96, height: 32),
+            name: "sellButton",
+            fontSize: 11,
+            cornerRadius: 8
+        )
+        sellPair.button.position = .zero
+        panel.addChild(sellPair.button)
 
         addChild(panel)
 

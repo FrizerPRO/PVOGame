@@ -24,6 +24,8 @@ class InGameSettingsMenu: UIStackView {
         setupUI()
     }
 
+    private let panelBackgroundView = UIImageView()
+
     private func setupUI() {
         translatesAutoresizingMaskIntoConstraints = false
         axis = .vertical
@@ -31,39 +33,92 @@ class InGameSettingsMenu: UIStackView {
         alignment = .fill
         distribution = .fillEqually
         isLayoutMarginsRelativeArrangement = true
-        directionalLayoutMargins = NSDirectionalEdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
-        backgroundColor = .black
-        layer.borderColor = UIColor.green.cgColor
-        layer.borderWidth = 4
-        layer.cornerRadius = 12
+        directionalLayoutMargins = NSDirectionalEdgeInsets(top: 22, leading: 22, bottom: 22, trailing: 22)
+        backgroundColor = .clear
 
-        titleLabel.text = "Game Paused"
-        titleLabel.textColor = .green
+        panelBackgroundView.translatesAutoresizingMaskIntoConstraints = false
+        panelBackgroundView.contentMode = .scaleToFill
+        panelBackgroundView.isUserInteractionEnabled = false
+        insertSubview(panelBackgroundView, at: 0)
+        NSLayoutConstraint.activate([
+            panelBackgroundView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: -4),
+            panelBackgroundView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: 4),
+            panelBackgroundView.topAnchor.constraint(equalTo: topAnchor, constant: -4),
+            panelBackgroundView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: 4),
+        ])
+
+        let boldFont = UIFont(name: Constants.UIPalette.fontBold, size: 24) ?? .boldSystemFont(ofSize: 24)
+        let btnFont = UIFont(name: Constants.UIPalette.fontBold, size: 15) ?? .boldSystemFont(ofSize: 15)
+
+        titleLabel.text = "PAUSED"
+        titleLabel.textColor = Constants.UIPalette.textPrimary
         titleLabel.textAlignment = .center
-        titleLabel.font = .boldSystemFont(ofSize: 26)
+        titleLabel.font = boldFont
 
-        resumeButton.setTitle("Resume", for: .normal)
-        resumeButton.backgroundColor = .darkGray
-        resumeButton.setTitleColor(.green, for: .normal)
-        resumeButton.layer.cornerRadius = 8
+        configureTacticalButton(resumeButton, title: "RESUME", font: btnFont, role: .primary)
         resumeButton.addTarget(self, action: #selector(resumeDidTap), for: .touchUpInside)
 
-        restartButton.setTitle("Restart", for: .normal)
-        restartButton.backgroundColor = .darkGray
-        restartButton.setTitleColor(.systemOrange, for: .normal)
-        restartButton.layer.cornerRadius = 8
+        configureTacticalButton(restartButton, title: "RESTART", font: btnFont, role: .secondary)
         restartButton.addTarget(self, action: #selector(restartDidTap), for: .touchUpInside)
 
-        exitButton.setTitle("Exit to Menu", for: .normal)
-        exitButton.backgroundColor = .red
-        exitButton.setTitleColor(.white, for: .normal)
-        exitButton.layer.cornerRadius = 8
+        configureTacticalButton(exitButton, title: "EXIT TO MENU", font: btnFont, role: .destructive)
         exitButton.addTarget(self, action: #selector(exitDidTap), for: .touchUpInside)
 
         addArrangedSubview(titleLabel)
         addArrangedSubview(resumeButton)
         addArrangedSubview(restartButton)
         addArrangedSubview(exitButton)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        panelBackgroundView.image = InPlaySKScene.renderBeveledPlate(
+            size: bounds.size,
+            topColor: Constants.UIPalette.shaded(Constants.UIPalette.surfaceElevated, factor: 1.04, alpha: 0.97),
+            bottomColor: Constants.UIPalette.shaded(Constants.UIPalette.surfacePrimary, factor: 0.96, alpha: 0.98),
+            borderColor: Constants.UIPalette.borderSubtle,
+            lipColor: Constants.UIPalette.shaded(Constants.UIPalette.backdrop, factor: 0.85, alpha: 1.0),
+            cornerRadius: 16,
+            lipHeight: 4.5,
+            withRivets: true
+        )
+        let btnSize = resumeButton.bounds.size
+        if btnSize.width > 0, btnSize.height > 0 {
+            applyPlate(to: resumeButton, size: btnSize, role: .primary)
+            applyPlate(to: restartButton, size: btnSize, role: .secondary)
+            applyPlate(to: exitButton, size: btnSize, role: .destructive)
+        }
+    }
+
+    private func configureTacticalButton(
+        _ button: UIButton,
+        title: String,
+        font: UIFont,
+        role: InPlaySKScene.TacticalButtonRole
+    ) {
+        button.setTitle(title, for: .normal)
+        button.titleLabel?.font = font
+        button.backgroundColor = .clear
+        button.setTitleColor(Constants.UIPalette.textPrimary, for: .normal)
+        button.titleEdgeInsets = UIEdgeInsets(top: 0, left: 0, bottom: 3, right: 0)
+        applyPlate(to: button, size: CGSize(width: 240, height: 46), role: role)
+    }
+
+    private func applyPlate(to button: UIButton, size: CGSize, role: InPlaySKScene.TacticalButtonRole) {
+        let colors = InPlaySKScene.tacticalButtonColors(for: role)
+        let plate = InPlaySKScene.renderBeveledPlate(
+            size: size,
+            topColor: colors.top,
+            bottomColor: colors.bottom,
+            borderColor: Constants.UIPalette.borderInk,
+            lipColor: colors.lip,
+            cornerRadius: 10,
+            lipHeight: 3.5,
+            withRivets: false
+        )
+        button.setBackgroundImage(plate, for: .normal)
+        button.setTitleColor(colors.text, for: .normal)
     }
 
     @objc

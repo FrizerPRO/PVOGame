@@ -229,9 +229,11 @@ class TowerEntity: GKEntity {
             circle = SKShapeNode(circleOfRadius: range)
         }
 
-        circle.strokeColor = towerColor.withAlphaComponent(0.4)
-        circle.fillColor = towerColor.withAlphaComponent(0.08)
-        circle.lineWidth = 1.5
+        let strokeTint: UIColor = onHighGround ? Constants.UIPalette.accentGold : Constants.UIPalette.textPrimary
+        let fillTint: UIColor = onHighGround ? Constants.UIPalette.accentGold : Constants.UIPalette.accentPrimaryBright
+        circle.strokeColor = strokeTint.withAlphaComponent(0.82)
+        circle.fillColor = fillTint.withAlphaComponent(0.11)
+        circle.lineWidth = 2.0
         circle.zPosition = 22
         // Add to scene at tower world position — not as child of spriteNode, so it won't rotate
         circle.position = towerWorldPos

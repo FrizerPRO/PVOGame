@@ -205,55 +205,69 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.7), size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.surfacePrimary.withAlphaComponent(1.0), size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
+        bg.zPosition = 0
         overlay.addChild(bg)
 
-        let title = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        title.text = "PVO TOWER DEFENSE"
-        title.fontSize = 28
-        title.fontColor = .white
-        title.position = CGPoint(x: frame.midX, y: frame.midY + 100)
+        let cardPanel = makeTacticalPanel(size: CGSize(width: min(frame.width - 48, 320), height: 288), cornerRadius: 16)
+        cardPanel.position = CGPoint(x: frame.midX, y: frame.midY)
+        cardPanel.zPosition = 1
+        overlay.addChild(cardPanel)
+
+        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+        title.text = "PVO DEFENSE"
+        title.fontSize = 26
+        title.fontColor = Constants.UIPalette.textPrimary
+        title.position = CGPoint(x: frame.midX, y: frame.midY + 90)
+        title.zPosition = 2
         overlay.addChild(title)
 
-        // Campaign button
-        let campaignBtn = SKSpriteNode(color: .systemBlue, size: CGSize(width: 200, height: 50))
-        campaignBtn.position = CGPoint(x: frame.midX, y: frame.midY + 10)
-        campaignBtn.name = "campaignButton"
-        overlay.addChild(campaignBtn)
-
-        let campaignLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        campaignLabel.text = "КАМПАНИЯ"
-        campaignLabel.fontSize = 20
-        campaignLabel.fontColor = .white
-        campaignLabel.verticalAlignmentMode = .center
-        campaignLabel.name = "campaignButton"
-        campaignBtn.addChild(campaignLabel)
+        let subtitle = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
+        subtitle.text = "AIR DEFENSE COMMAND"
+        subtitle.fontSize = 11
+        subtitle.fontColor = Constants.UIPalette.textSecondary
+        subtitle.position = CGPoint(x: frame.midX, y: frame.midY + 64)
+        subtitle.zPosition = 2
+        overlay.addChild(subtitle)
 
         // Stars counter
         let stars = CampaignManager.shared.totalStars()
         if stars > 0 {
-            let starsLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-            starsLabel.text = "\(stars) \u{2605}"
-            starsLabel.fontSize = 14
-            starsLabel.fontColor = .systemYellow
-            starsLabel.position = CGPoint(x: frame.midX, y: frame.midY - 20)
+            let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+            starsLabel.text = "\(stars) \u{2605} EARNED"
+            starsLabel.fontSize = 12
+            starsLabel.fontColor = Constants.UIPalette.accentGold
+            starsLabel.position = CGPoint(x: frame.midX, y: frame.midY + 34)
+            starsLabel.zPosition = 2
             overlay.addChild(starsLabel)
         }
 
-        // Endless button
-        let endlessBtn = SKSpriteNode(color: .systemGreen, size: CGSize(width: 200, height: 50))
-        endlessBtn.position = CGPoint(x: frame.midX, y: frame.midY - 60)
-        endlessBtn.name = "startGameButton"
-        overlay.addChild(endlessBtn)
+        // Campaign button (Primary CTA)
+        let campaignPair = makeTacticalButton(
+            title: "CAMPAIGN",
+            role: .primary,
+            size: CGSize(width: 224, height: 48),
+            name: "campaignButton",
+            fontSize: 16,
+            cornerRadius: 10
+        )
+        campaignPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 22)
+        campaignPair.button.zPosition = 3
+        overlay.addChild(campaignPair.button)
 
-        let endlessLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        endlessLabel.text = "ENDLESS"
-        endlessLabel.fontSize = 20
-        endlessLabel.fontColor = .white
-        endlessLabel.verticalAlignmentMode = .center
-        endlessLabel.name = "startGameButton"
-        endlessBtn.addChild(endlessLabel)
+        // Endless button (Secondary CTA)
+        let endlessPair = makeTacticalButton(
+            title: "ENDLESS MODE",
+            role: .secondary,
+            size: CGSize(width: 224, height: 48),
+            name: "startGameButton",
+            fontSize: 15,
+            cornerRadius: 10
+        )
+        endlessPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 84)
+        endlessPair.button.zPosition = 3
+        overlay.addChild(endlessPair.button)
 
     }
 
@@ -294,15 +308,16 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.8), size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.surfacePrimary.withAlphaComponent(1.0), size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
+        bg.zPosition = 0
         overlay.addChild(bg)
 
-        let title = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
         title.text = "CAMPAIGN"
         title.fontSize = 24
-        title.fontColor = .white
-        title.position = CGPoint(x: frame.midX, y: frame.height - 80 - safeTop)
+        title.fontColor = Constants.UIPalette.textPrimary
+        title.position = CGPoint(x: frame.midX, y: frame.height - 46 - safeTop)
         title.zPosition = 3
         overlay.addChild(title)
 
@@ -310,8 +325,8 @@ extension InPlaySKScene {
         let levels = campaign.levels
         let cardHeight: CGFloat = 48
         let spacing: CGFloat = 8
-        let topY = frame.height - 118 - safeTop
-        let bottomY = max(safeBottom + 86, 86)
+        let topY = frame.height - 86 - safeTop
+        let bottomY = max(safeBottom + 84, 84)
         let viewportHeight = max(120, topY - bottomY)
         let startY = topY - cardHeight / 2
         let contentHeight = CGFloat(levels.count) * cardHeight + CGFloat(max(0, levels.count - 1)) * spacing
@@ -341,65 +356,76 @@ extension InPlaySKScene {
             let completed = campaign.isCompleted(level.id)
             let stars = campaign.stars(for: level.id)
 
-            let card = SKSpriteNode(
-                color: unlocked ? UIColor.darkGray.withAlphaComponent(0.85) : UIColor.darkGray.withAlphaComponent(0.35),
-                size: CGSize(width: frame.width - 40, height: cardHeight)
-            )
+            let cardSize = CGSize(width: frame.width - 40, height: cardHeight)
+            let card = SKSpriteNode(color: .clear, size: cardSize)
             card.position = CGPoint(x: frame.midX, y: y)
             card.name = unlocked ? "levelCard_\(i)" : nil
             content.addChild(card)
 
+            let cardBg = SKShapeNode(rectOf: cardSize, cornerRadius: 9)
+            cardBg.fillColor = unlocked ? Constants.UIPalette.surfaceElevated : Constants.UIPalette.surfaceDisabled
+            cardBg.strokeColor = unlocked ? Constants.UIPalette.borderSubtle : Constants.UIPalette.borderSubtle.withAlphaComponent(0.4)
+            cardBg.lineWidth = 1.2
+            cardBg.zPosition = 0
+            cardBg.name = card.name
+            card.addChild(cardBg)
+
             // Level number
-            let numLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            let numLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             numLabel.text = "\(i + 1)."
             numLabel.fontSize = 14
-            numLabel.fontColor = unlocked ? .white : .gray
-            numLabel.position = CGPoint(x: -card.size.width / 2 + 20, y: 6)
+            numLabel.fontColor = unlocked ? Constants.UIPalette.accentPrimaryBright : Constants.UIPalette.textSecondary
+            numLabel.position = CGPoint(x: -card.size.width / 2 + 16, y: 7)
             numLabel.horizontalAlignmentMode = .left
             numLabel.verticalAlignmentMode = .center
+            numLabel.zPosition = 2
             numLabel.name = card.name
             card.addChild(numLabel)
 
             // Level name
-            let nameLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-            nameLabel.text = unlocked ? level.name : "???"
+            let nameLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+            nameLabel.text = unlocked ? level.name : "LOCKED SECTOR"
             nameLabel.fontSize = 12
-            nameLabel.fontColor = unlocked ? .white : .gray
-            nameLabel.position = CGPoint(x: -card.size.width / 2 + 44, y: 6)
+            nameLabel.fontColor = unlocked ? Constants.UIPalette.textPrimary : Constants.UIPalette.textSecondary
+            nameLabel.position = CGPoint(x: -card.size.width / 2 + 54, y: 7)
             nameLabel.horizontalAlignmentMode = .left
             nameLabel.verticalAlignmentMode = .center
+            nameLabel.zPosition = 2
             nameLabel.name = card.name
             card.addChild(nameLabel)
 
             // Subtitle
-            let subLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            let subLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
             subLabel.text = unlocked ? level.subtitle : ""
             subLabel.fontSize = 9
-            subLabel.fontColor = UIColor.white.withAlphaComponent(0.5)
-            subLabel.position = CGPoint(x: -card.size.width / 2 + 44, y: -8)
+            subLabel.fontColor = Constants.UIPalette.textSecondary
+            subLabel.position = CGPoint(x: -card.size.width / 2 + 54, y: -9)
             subLabel.horizontalAlignmentMode = .left
             subLabel.verticalAlignmentMode = .center
+            subLabel.zPosition = 2
             subLabel.name = card.name
             card.addChild(subLabel)
 
             // Stars
             if completed {
                 let starsText = String(repeating: "\u{2605}", count: stars) + String(repeating: "\u{2606}", count: 3 - stars)
-                let starsLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+                let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
                 starsLabel.text = starsText
                 starsLabel.fontSize = 14
-                starsLabel.fontColor = .systemYellow
-                starsLabel.position = CGPoint(x: card.size.width / 2 - 40, y: 0)
+                starsLabel.fontColor = Constants.UIPalette.accentGold
+                starsLabel.position = CGPoint(x: card.size.width / 2 - 36, y: 0)
                 starsLabel.verticalAlignmentMode = .center
+                starsLabel.zPosition = 2
                 starsLabel.name = card.name
                 card.addChild(starsLabel)
             } else if !unlocked {
-                let lockLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+                let lockLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
                 lockLabel.text = "LOCKED"
                 lockLabel.fontSize = 10
-                lockLabel.fontColor = .gray
-                lockLabel.position = CGPoint(x: card.size.width / 2 - 40, y: 0)
+                lockLabel.fontColor = Constants.UIPalette.textSecondary
+                lockLabel.position = CGPoint(x: card.size.width / 2 - 36, y: 0)
                 lockLabel.verticalAlignmentMode = .center
+                lockLabel.zPosition = 2
                 lockLabel.name = card.name
                 card.addChild(lockLabel)
             }
@@ -407,18 +433,18 @@ extension InPlaySKScene {
 
         if levelSelectMaxScrollOffset > 0 {
             let track = SKSpriteNode(
-                color: UIColor.white.withAlphaComponent(0.14),
+                color: Constants.UIPalette.borderSubtle.withAlphaComponent(0.35),
                 size: CGSize(width: 3, height: viewportHeight)
             )
-            track.position = CGPoint(x: frame.width - 12, y: bottomY + viewportHeight / 2)
+            track.position = CGPoint(x: frame.width - 10, y: bottomY + viewportHeight / 2)
             track.zPosition = 2
             overlay.addChild(track)
 
             let visibleRatio = min(1, viewportHeight / max(viewportHeight, contentHeight))
             let thumbHeight = max(28, viewportHeight * visibleRatio)
             let thumb = SKSpriteNode(
-                color: UIColor.white.withAlphaComponent(0.5),
-                size: CGSize(width: 5, height: thumbHeight)
+                color: Constants.UIPalette.borderSubtle,
+                size: CGSize(width: 4, height: thumbHeight)
             )
             thumb.position = CGPoint(x: track.position.x, y: topY - thumbHeight / 2)
             thumb.zPosition = 3
@@ -426,20 +452,26 @@ extension InPlaySKScene {
             levelSelectScrollThumb = thumb
         }
 
-        // Back button
-        let backBtn = SKSpriteNode(color: .systemRed, size: CGSize(width: 120, height: 40))
-        backBtn.position = CGPoint(x: frame.midX, y: max(safeBottom + 42, 42))
-        backBtn.name = "levelSelectBack"
-        backBtn.zPosition = 3
-        overlay.addChild(backBtn)
+        let footerDivider = SKSpriteNode(
+            color: Constants.UIPalette.borderSubtle,
+            size: CGSize(width: frame.width - 40, height: 1)
+        )
+        footerDivider.position = CGPoint(x: frame.midX, y: bottomY - 4)
+        footerDivider.zPosition = 3
+        overlay.addChild(footerDivider)
 
-        let backLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        backLabel.text = "BACK"
-        backLabel.fontSize = 16
-        backLabel.fontColor = .white
-        backLabel.verticalAlignmentMode = .center
-        backLabel.name = "levelSelectBack"
-        backBtn.addChild(backLabel)
+        // Back button (Secondary CTA)
+        let backPair = makeTacticalButton(
+            title: "BACK",
+            role: .secondary,
+            size: CGSize(width: 150, height: 44),
+            name: "levelSelectBack",
+            fontSize: 15,
+            cornerRadius: 10
+        )
+        backPair.button.position = CGPoint(x: frame.midX, y: max(safeBottom + 42, 42))
+        backPair.button.zPosition = 3
+        overlay.addChild(backPair.button)
 
         updateLevelSelectScroll(to: 0)
     }
@@ -559,7 +591,7 @@ extension InPlaySKScene {
         }
 
         gameSpeed = 1.0
-        speedLabel?.text = "\u{25B6}"
+        speedLabel?.text = "1x"
         self.speed = gameSpeed
         physicsWorld.speed = gameSpeed
 
@@ -614,7 +646,7 @@ extension InPlaySKScene {
         abilityManager.removeButtons()
 
         gameSpeed = 1.0
-        speedLabel?.text = "\u{25B6}"
+        speedLabel?.text = "1x"
         self.speed = 1.0
         physicsWorld.speed = 1.0
     }
@@ -731,109 +763,169 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.75), size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop, size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
+        bg.zPosition = 0
         overlay.addChild(bg)
 
-        let title = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        title.text = "ПОБЕДА!"
-        title.fontSize = 40
-        title.fontColor = .systemGreen
-        title.position = CGPoint(x: frame.midX, y: frame.midY + 80)
+        let hasNextLevel: Bool = {
+            guard let currentId = selectedCampaignLevelId,
+                  let currentIdx = CampaignManager.shared.levels.firstIndex(where: { $0.id == currentId }) else {
+                return false
+            }
+            return currentIdx + 1 < CampaignManager.shared.levels.count
+        }()
+
+        let panelHeight: CGFloat = hasNextLevel ? 372 : 314
+        let panel = makeTacticalPanel(size: CGSize(width: min(frame.width - 44, 330), height: panelHeight), cornerRadius: 16)
+        panel.position = CGPoint(x: frame.midX, y: frame.midY)
+        panel.zPosition = 1
+        overlay.addChild(panel)
+
+        let topAnchor = frame.midY + panelHeight / 2
+
+        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+        title.text = "VICTORY"
+        title.fontSize = 32
+        title.fontColor = Constants.UIPalette.accentPrimaryBright
+        title.position = CGPoint(x: frame.midX, y: topAnchor - 54)
+        title.zPosition = 2
         overlay.addChild(title)
 
-        let starsLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+        let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
         starsLabel.text = starsText
-        starsLabel.fontSize = 36
-        starsLabel.fontColor = .systemYellow
-        starsLabel.position = CGPoint(x: frame.midX, y: frame.midY + 30)
+        starsLabel.fontSize = 34
+        starsLabel.fontColor = Constants.UIPalette.accentGold
+        starsLabel.position = CGPoint(x: frame.midX, y: topAnchor - 102)
+        starsLabel.zPosition = 2
         overlay.addChild(starsLabel)
 
         let stats = [
-            "Score: \(score)",
-            "HP: \(lives)/\(Constants.TowerDefense.hqLives)",
-            "Drones: \(dronesDestroyed)"
+            "SCORE: \(score)",
+            "HQ HP: \(lives)/\(Constants.TowerDefense.hqLives)",
+            "INTERCEPTED: \(dronesDestroyed)"
         ]
         for (i, text) in stats.enumerated() {
-            let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            let label = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             label.text = text
-            label.fontSize = 18
-            label.fontColor = .white
-            label.position = CGPoint(x: frame.midX, y: frame.midY - 20 - CGFloat(i * 28))
+            label.fontSize = 15
+            label.fontColor = Constants.UIPalette.textPrimary
+            label.position = CGPoint(x: frame.midX, y: topAnchor - 150 - CGFloat(i * 26))
+            label.zPosition = 2
             overlay.addChild(label)
         }
 
-        // Next level button (only if there IS a next level)
-        if let currentId = selectedCampaignLevelId,
-           let currentIdx = CampaignManager.shared.levels.firstIndex(where: { $0.id == currentId }),
-           currentIdx + 1 < CampaignManager.shared.levels.count {
-            let nextBtn = SKSpriteNode(color: .systemGreen, size: CGSize(width: 180, height: 44))
-            nextBtn.position = CGPoint(x: frame.midX, y: frame.midY - 110)
-            nextBtn.name = "victoryNextButton"
-            overlay.addChild(nextBtn)
+        if hasNextLevel {
+            let nextPair = makeTacticalButton(
+                title: "NEXT LEVEL",
+                role: .primary,
+                size: CGSize(width: 216, height: 46),
+                name: "victoryNextButton",
+                fontSize: 16,
+                cornerRadius: 10
+            )
+            nextPair.button.position = CGPoint(x: frame.midX, y: frame.midY - panelHeight / 2 + 104)
+            nextPair.button.zPosition = 3
+            overlay.addChild(nextPair.button)
 
-            let nextLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-            nextLabel.text = "NEXT"
-            nextLabel.fontSize = 18
-            nextLabel.fontColor = .white
-            nextLabel.verticalAlignmentMode = .center
-            nextLabel.name = "victoryNextButton"
-            nextBtn.addChild(nextLabel)
+            let menuPair = makeTacticalButton(
+                title: "CAMPAIGN",
+                role: .secondary,
+                size: CGSize(width: 216, height: 46),
+                name: "victoryMenuButton",
+                fontSize: 15,
+                cornerRadius: 10
+            )
+            menuPair.button.position = CGPoint(x: frame.midX, y: frame.midY - panelHeight / 2 + 46)
+            menuPair.button.zPosition = 3
+            overlay.addChild(menuPair.button)
+        } else {
+            let menuPair = makeTacticalButton(
+                title: "CAMPAIGN",
+                role: .primary,
+                size: CGSize(width: 216, height: 46),
+                name: "victoryMenuButton",
+                fontSize: 16,
+                cornerRadius: 10
+            )
+            menuPair.button.position = CGPoint(x: frame.midX, y: frame.midY - panelHeight / 2 + 52)
+            menuPair.button.zPosition = 3
+            overlay.addChild(menuPair.button)
         }
-
-        let menuBtn = SKSpriteNode(color: .systemBlue, size: CGSize(width: 180, height: 44))
-        menuBtn.position = CGPoint(x: frame.midX, y: frame.midY - 165)
-        menuBtn.name = "victoryMenuButton"
-        overlay.addChild(menuBtn)
-
-        let menuLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        menuLabel.text = "CAMPAIGN"
-        menuLabel.fontSize = 18
-        menuLabel.fontColor = .white
-        menuLabel.verticalAlignmentMode = .center
-        menuLabel.name = "victoryMenuButton"
-        menuBtn.addChild(menuLabel)
     }
 
     func updateStartWaveButton() {
         let bonus = Int(interWaveCountdown * 2)
-        startWaveLabel?.text = bonus > 0 ? "EARLY START (+\(bonus) DP)" : "START WAVE"
+        startWaveLabel?.text = "START WAVE"
+        if bonus > 0 {
+            startWaveBonusGroup?.isHidden = false
+            startWaveBonusLabel?.text = "+\(bonus)"
+            startWaveLabel?.position = CGPoint(x: -24, y: 1.5)
+        } else {
+            startWaveBonusGroup?.isHidden = true
+            startWaveLabel?.position = CGPoint(x: 8, y: 1.5)
+        }
     }
 
     func showLevelNameAnnouncement(name: String, completion: @escaping () -> Void) {
-        let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        label.text = name
-        label.fontSize = 30
-        label.fontColor = .systemYellow
-        label.position = CGPoint(x: frame.width / 2, y: frame.height / 2)
-        label.zPosition = 96
-        label.alpha = 0
-        addChild(label)
+        let banner = SKNode()
+        banner.position = CGPoint(x: frame.width / 2, y: frame.height / 2)
+        banner.zPosition = 96
+        banner.alpha = 0
 
-        let fadeIn = SKAction.fadeIn(withDuration: 0.4)
-        let wait = SKAction.wait(forDuration: 1.5)
-        let fadeOut = SKAction.fadeOut(withDuration: 0.4)
+        let label = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+        label.text = name.uppercased()
+        label.fontSize = 22
+        label.fontColor = Constants.UIPalette.accentGold
+        label.verticalAlignmentMode = .center
+        label.horizontalAlignmentMode = .center
+
+        let pillWidth = max(210, min(frame.width - 48, label.frame.width + 44))
+        let pill = SKShapeNode(rectOf: CGSize(width: pillWidth, height: 48), cornerRadius: 12)
+        pill.fillColor = Constants.UIPalette.surfacePrimary.withAlphaComponent(0.90)
+        pill.strokeColor = Constants.UIPalette.accentGold.withAlphaComponent(0.70)
+        pill.lineWidth = 1.5
+        banner.addChild(pill)
+        banner.addChild(label)
+
+        addChild(banner)
+
+        let fadeIn = SKAction.fadeIn(withDuration: 0.3)
+        let wait = SKAction.wait(forDuration: 1.4)
+        let fadeOut = SKAction.fadeOut(withDuration: 0.3)
         let remove = SKAction.removeFromParent()
-        label.run(SKAction.sequence([fadeIn, wait, fadeOut, remove])) {
+        banner.run(SKAction.sequence([fadeIn, wait, fadeOut, remove])) {
             completion()
         }
     }
 
     func showWaveAnnouncement(wave: Int) {
-        let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        label.text = "Wave \(wave)"
-        label.fontSize = 36
-        label.fontColor = .white
-        label.position = CGPoint(x: frame.width / 2, y: frame.height / 2)
-        label.zPosition = 96
-        label.alpha = 0
-        addChild(label)
+        let banner = SKNode()
+        banner.position = CGPoint(x: frame.width / 2, y: frame.height / 2)
+        banner.zPosition = 96
+        banner.alpha = 0
 
-        let fadeIn = SKAction.fadeIn(withDuration: 0.3)
+        let pill = SKShapeNode(rectOf: CGSize(width: 190, height: 46), cornerRadius: 12)
+        pill.fillColor = Constants.UIPalette.surfacePrimary.withAlphaComponent(0.86)
+        pill.strokeColor = Constants.UIPalette.accentGold.withAlphaComponent(0.65)
+        pill.lineWidth = 1.5
+        banner.addChild(pill)
+
+        let label = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+        label.text = "WAVE \(wave)"
+        label.fontSize = 24
+        label.fontColor = Constants.UIPalette.accentGold
+        label.verticalAlignmentMode = .center
+        label.horizontalAlignmentMode = .center
+        banner.addChild(label)
+
+        addChild(banner)
+
+        let fadeIn = SKAction.fadeIn(withDuration: 0.25)
         let wait = SKAction.wait(forDuration: 1.0)
-        let fadeOut = SKAction.fadeOut(withDuration: 0.3)
+        let fadeOut = SKAction.fadeOut(withDuration: 0.25)
         let remove = SKAction.removeFromParent()
-        label.run(SKAction.sequence([fadeIn, wait, fadeOut, remove]))
+        banner.run(SKAction.sequence([fadeIn, wait, fadeOut, remove]))
     }
 
     func toggleGameSpeed() {
@@ -843,9 +935,9 @@ extension InPlaySKScene {
         default:   gameSpeed = 1.0
         }
         switch gameSpeed {
-        case 2.0:  speedLabel?.text = "\u{25B6}\u{25B6}"
-        case 4.0:  speedLabel?.text = "\u{25B6}\u{25B6}\u{25B6}"
-        default:   speedLabel?.text = "\u{25B6}"
+        case 2.0:  speedLabel?.text = "2x"
+        case 4.0:  speedLabel?.text = "4x"
+        default:   speedLabel?.text = "1x"
         }
         self.speed = gameSpeed
         physicsWorld.speed = gameSpeed

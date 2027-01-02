@@ -366,33 +366,43 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.85), size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop, size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
+        bg.zPosition = 0
         overlay.addChild(bg)
 
-        var yPos = frame.midY + 220
+        let panelWidth = min(frame.width - 36, 344)
+        let panelHeight: CGFloat = 460
+        let panel = makeTacticalPanel(size: CGSize(width: panelWidth, height: panelHeight), cornerRadius: 16)
+        panel.position = CGPoint(x: frame.midX, y: frame.midY)
+        panel.zPosition = 1
+        overlay.addChild(panel)
+
+        var yPos = frame.midY + 186
 
         // Title
-        let title = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        title.text = "ОБОРОНА ПРОВАЛЕНА"
-        title.fontSize = 32
-        title.fontColor = .red
+        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+        title.text = "DEFENSE BREACHED"
+        title.fontSize = 24
+        title.fontColor = Constants.UIPalette.dangerBright
         title.position = CGPoint(x: frame.midX, y: yPos)
+        title.zPosition = 2
         overlay.addChild(title)
-        yPos -= 40
+        yPos -= 38
 
         // Basic stats
         let statsLines = [
-            "Очки: \(score)",
-            "Волна: \(waveManager?.currentWave ?? 0)",
-            "Уничтожено: \(dronesDestroyed)"
+            "SCORE: \(score)",
+            "WAVE: \(waveManager?.currentWave ?? 0)",
+            "INTERCEPTED: \(dronesDestroyed)"
         ]
         for text in statsLines {
-            let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            let label = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             label.text = text
-            label.fontSize = 16
-            label.fontColor = .white
+            label.fontSize = 14
+            label.fontColor = Constants.UIPalette.textPrimary
             label.position = CGPoint(x: frame.midX, y: yPos)
+            label.zPosition = 2
             overlay.addChild(label)
             yPos -= 22
         }
@@ -400,104 +410,117 @@ extension InPlaySKScene {
 
         // Wave timeline (colored dots)
         if !gameWaveResults.isEmpty {
-            let timelineLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-            timelineLabel.text = "ТАЙМЛАЙН ВОЛН"
-            timelineLabel.fontSize = 13
-            timelineLabel.fontColor = UIColor(white: 0.7, alpha: 1)
+            let timelineLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+            timelineLabel.text = "WAVE TIMELINE"
+            timelineLabel.fontSize = 11
+            timelineLabel.fontColor = Constants.UIPalette.textSecondary
             timelineLabel.position = CGPoint(x: frame.midX, y: yPos)
+            timelineLabel.zPosition = 2
             overlay.addChild(timelineLabel)
             yPos -= 20
 
             let dotSize: CGFloat = 12
-            let spacing: CGFloat = 4
+            let spacing: CGFloat = 6
             let totalWidth = CGFloat(gameWaveResults.count) * (dotSize + spacing) - spacing
             let startX = frame.midX - totalWidth / 2
             for (i, result) in gameWaveResults.enumerated() {
                 let color: UIColor
                 if result.livesLost == 0 && result.leaked == 0 {
-                    color = .green
+                    color = Constants.UIPalette.accentPrimaryBright
                 } else if result.livesLost <= 2 {
-                    color = .yellow
+                    color = Constants.UIPalette.accentGold
                 } else {
-                    color = .red
+                    color = Constants.UIPalette.dangerBright
                 }
-                let dot = SKSpriteNode(color: color, size: CGSize(width: dotSize, height: dotSize))
+                let dot = SKShapeNode(rectOf: CGSize(width: dotSize, height: dotSize), cornerRadius: 3)
+                dot.fillColor = color
+                dot.strokeColor = .clear
                 dot.position = CGPoint(x: startX + CGFloat(i) * (dotSize + spacing) + dotSize / 2, y: yPos)
+                dot.zPosition = 2
                 overlay.addChild(dot)
 
-                // Wave number below dot
-                let numLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+                // Wave number below dot with clean 5pt vertical clearance
+                let numLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
                 numLabel.text = "\(result.wave)"
-                numLabel.fontSize = 8
-                numLabel.fontColor = UIColor(white: 0.5, alpha: 1)
-                numLabel.position = CGPoint(x: dot.position.x, y: yPos - 12)
+                numLabel.fontSize = 9
+                numLabel.fontColor = Constants.UIPalette.textSecondary
+                numLabel.position = CGPoint(x: dot.position.x, y: yPos - 18)
+                numLabel.zPosition = 2
                 overlay.addChild(numLabel)
             }
-            yPos -= 30
+            yPos -= 44
         }
 
         // What leaked
         if !gameTotalLeakedByType.isEmpty {
-            yPos -= 5
-            let leakedTitle = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-            leakedTitle.text = "ПРОРВАВШИЕСЯ УГРОЗЫ"
-            leakedTitle.fontSize = 13
-            leakedTitle.fontColor = UIColor(white: 0.7, alpha: 1)
+            let leakedTitle = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+            leakedTitle.text = "BREACHED THREATS"
+            leakedTitle.fontSize = 11
+            leakedTitle.fontColor = Constants.UIPalette.textSecondary
             leakedTitle.position = CGPoint(x: frame.midX, y: yPos)
+            leakedTitle.zPosition = 2
             overlay.addChild(leakedTitle)
             yPos -= 18
 
             let sorted = gameTotalLeakedByType.sorted { $0.value > $1.value }
-            for entry in sorted.prefix(4) {
-                let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            for entry in sorted.prefix(3) {
+                let label = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
                 label.text = "\(entry.key): \(entry.value)"
-                label.fontSize = 14
-                label.fontColor = UIColor(red: 1, green: 0.6, blue: 0.4, alpha: 1)
+                label.fontSize = 13
+                label.fontColor = Constants.UIPalette.accentGold
                 label.position = CGPoint(x: frame.midX, y: yPos)
+                label.zPosition = 2
                 overlay.addChild(label)
                 yPos -= 18
             }
         }
 
-        // Contextual tip
-        yPos -= 10
-        let tip = generateContextualTip()
-        let tipLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        tipLabel.text = tip
-        tipLabel.fontSize = 12
-        tipLabel.fontColor = UIColor(red: 0.6, green: 0.85, blue: 1, alpha: 1)
+        // Contextual tip in a clean centered card
+        let tipCardSize = CGSize(width: panelWidth - 36, height: 42)
+        let tipCard = SKShapeNode(rectOf: tipCardSize, cornerRadius: 8)
+        tipCard.fillColor = Constants.UIPalette.surfaceElevated
+        tipCard.strokeColor = Constants.UIPalette.borderSubtle
+        tipCard.lineWidth = 1.0
+        tipCard.position = CGPoint(x: frame.midX, y: frame.midY - 70)
+        tipCard.zPosition = 2
+        overlay.addChild(tipCard)
+
+        let tipLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
+        tipLabel.text = generateContextualTip()
+        tipLabel.fontSize = 11
+        tipLabel.fontColor = Constants.UIPalette.textPrimary
         tipLabel.numberOfLines = 2
-        tipLabel.preferredMaxLayoutWidth = frame.width - 60
-        tipLabel.position = CGPoint(x: frame.midX, y: yPos)
-        overlay.addChild(tipLabel)
-        yPos -= 40
+        tipLabel.preferredMaxLayoutWidth = tipCardSize.width - 20
+        tipLabel.horizontalAlignmentMode = .center
+        tipLabel.verticalAlignmentMode = .center
+        tipLabel.position = .zero
+        tipLabel.zPosition = 1
+        tipCard.addChild(tipLabel)
 
-        // Buttons
-        let restartBtn = SKSpriteNode(color: .darkGray, size: CGSize(width: 180, height: 44))
-        restartBtn.position = CGPoint(x: frame.midX, y: yPos)
-        restartBtn.name = "playAgainButton"
-        overlay.addChild(restartBtn)
+        // Buttons (fixed clean bottom anchor inside panel)
+        let restartPair = makeTacticalButton(
+            title: "PLAY AGAIN",
+            role: .primary,
+            size: CGSize(width: 216, height: 46),
+            name: "playAgainButton",
+            fontSize: 16,
+            cornerRadius: 10
+        )
+        restartPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 134)
+        restartPair.button.zPosition = 3
+        overlay.addChild(restartPair.button)
 
-        let restartLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        restartLabel.text = "Играть снова"
-        restartLabel.fontSize = 18
-        restartLabel.fontColor = .green
-        restartLabel.verticalAlignmentMode = .center
-        restartLabel.name = "playAgainButton"
-        restartBtn.addChild(restartLabel)
-
-        let menuBtn = SKSpriteNode(color: .systemRed, size: CGSize(width: 180, height: 44))
-        menuBtn.position = CGPoint(x: frame.midX, y: yPos - 55)
-        menuBtn.name = "menuButton_gameOver"
-        overlay.addChild(menuBtn)
-
-        let menuLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        menuLabel.text = "Меню"
-        menuLabel.fontSize = 18
-        menuLabel.fontColor = .white
-        menuLabel.verticalAlignmentMode = .center
-        menuLabel.name = "menuButton_gameOver"
-        menuBtn.addChild(menuLabel)
+        let menuPair = makeTacticalButton(
+            title: "MAIN MENU",
+            role: .secondary,
+            size: CGSize(width: 216, height: 46),
+            name: "menuButton_gameOver",
+            fontSize: 15,
+            cornerRadius: 10
+        )
+        menuPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 190)
+        menuPair.button.zPosition = 3
+        overlay.addChild(menuPair.button)
     }
 
     func generateContextualTip() -> String {
@@ -505,22 +528,22 @@ extension InPlaySKScene {
         let topLeaked = gameTotalLeakedByType.max(by: { $0.value < $1.value })?.key ?? ""
         switch topLeaked {
         case "Cruise":
-            return "Совет: ЗРПК эффективен против крылатых ракет"
+            return "Tip: ZRPK excels against low-flying cruise missiles"
         case "FPV":
-            return "Совет: РЭБ-башня замедляет FPV-дроны"
+            return "Tip: EW towers slow and disrupt incoming FPV drones"
         case "Shahed":
-            return "Совет: автопушки ЗУ хорошо работают по Шахедам"
+            return "Tip: ZU autocannons on high ground cover wider lanes"
         case "Heavy":
-            return "Совет: С-300 пробивает броню тяжёлых дронов"
+            return "Tip: S-300 missiles pierce heavy drone armor"
         case "Missile":
-            return "Совет: перехватчики ПРЧ защищают от ракетных залпов"
+            return "Tip: PRCH interceptors counter rocket salvos"
         case "EW":
-            return "Совет: уничтожайте РЭБ-дроны в первую очередь"
+            return "Tip: Focus fire on EW drones before they jam turrets"
         default:
             if waveManager?.isCurrentWaveNight == true {
-                return "Совет: ставьте РЛС для обнаружения целей ночью"
+                return "Tip: Place RLS radars to track targets at night"
             }
-            return "Совет: распределяйте башни для перекрытия всех направлений"
+            return "Tip: Spread AA batteries to overlap every approach lane"
         }
     }
 
@@ -547,22 +570,22 @@ extension InPlaySKScene {
         addChild(overlay)
 
         // Semi-transparent background
-        let bg = SKSpriteNode(color: UIColor.black.withAlphaComponent(0.7), size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop, size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
         overlay.addChild(bg)
 
         // Title
-        let title = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        title.text = "ВОЕННАЯ ПОМОЩЬ"
-        title.fontSize = 28
-        title.fontColor = .systemYellow
+        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+        title.text = "MILITARY AID"
+        title.fontSize = 26
+        title.fontColor = Constants.UIPalette.accentGold
         title.position = CGPoint(x: frame.midX, y: frame.midY + 180)
         overlay.addChild(title)
 
-        let subtitle = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        subtitle.text = "Выберите усиление"
-        subtitle.fontSize = 16
-        subtitle.fontColor = UIColor.white.withAlphaComponent(0.7)
+        let subtitle = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
+        subtitle.text = "Choose a reinforcement"
+        subtitle.fontSize = 13
+        subtitle.fontColor = Constants.UIPalette.textSecondary
         subtitle.position = CGPoint(x: frame.midX, y: frame.midY + 152)
         overlay.addChild(subtitle)
 
@@ -578,25 +601,24 @@ extension InPlaySKScene {
             let cardY = frame.midY - 10
 
             // Card background
-            let card = SKSpriteNode(color: UIColor.darkGray.withAlphaComponent(0.85),
-                                    size: CGSize(width: cardWidth, height: cardHeight))
+            let card = SKSpriteNode(color: .clear, size: CGSize(width: cardWidth, height: cardHeight))
             card.position = CGPoint(x: cardX, y: cardY)
             card.name = "aidCard_\(i)"
             overlay.addChild(card)
 
-            // Color accent bar at top
-            let accent = SKSpriteNode(color: upgrade.color,
-                                      size: CGSize(width: cardWidth, height: 6))
-            accent.position = CGPoint(x: 0, y: cardHeight / 2 - 3)
-            accent.name = "aidCard_\(i)"
-            card.addChild(accent)
+            let cardBg = SKShapeNode(rectOf: CGSize(width: cardWidth, height: cardHeight), cornerRadius: 10)
+            cardBg.fillColor = Constants.UIPalette.surfaceElevated
+            cardBg.strokeColor = Constants.UIPalette.borderSubtle
+            cardBg.lineWidth = 1.5
+            cardBg.name = "aidCard_\(i)"
+            card.addChild(cardBg)
 
             // Title
-            let titleLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            let titleLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             titleLabel.text = upgrade.title
             titleLabel.fontSize = 12
-            titleLabel.fontColor = upgrade.color
-            titleLabel.position = CGPoint(x: 0, y: cardHeight / 2 - 30)
+            titleLabel.fontColor = Constants.UIPalette.accentGold
+            titleLabel.position = CGPoint(x: 0, y: cardHeight / 2 - 28)
             titleLabel.verticalAlignmentMode = .center
             titleLabel.name = "aidCard_\(i)"
             card.addChild(titleLabel)
@@ -605,11 +627,11 @@ extension InPlaySKScene {
             let desc = upgrade.description
             let descLines = wrapText(desc, maxChars: 14)
             for (lineIdx, line) in descLines.enumerated() {
-                let descLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+                let descLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
                 descLabel.text = line
-                descLabel.fontSize = 11
-                descLabel.fontColor = .white
-                descLabel.position = CGPoint(x: 0, y: 10 - CGFloat(lineIdx) * 16)
+                descLabel.fontSize = 10
+                descLabel.fontColor = Constants.UIPalette.textPrimary
+                descLabel.position = CGPoint(x: 0, y: 12 - CGFloat(lineIdx) * 15)
                 descLabel.verticalAlignmentMode = .center
                 descLabel.name = "aidCard_\(i)"
                 card.addChild(descLabel)
@@ -693,7 +715,7 @@ extension InPlaySKScene {
                 onDroneDestroyed(drone: drone)
             }
             if targets.isEmpty {
-                showAidFloatingText("НЕТ ЦЕЛЕЙ", color: .gray)
+                showAidFloatingText("NO TARGETS", color: Constants.UIPalette.textSecondary)
             }
 
         case .repairAll:
@@ -722,7 +744,7 @@ extension InPlaySKScene {
                 guard let stats = tower.stats else { continue }
                 stats.replenishMagazine()
             }
-            showAidFloatingText("ЗРК ПЕРЕЗАРЯЖЕНЫ", color: .systemOrange)
+            showAidFloatingText("SAMS RELOADED", color: Constants.UIPalette.accentGold)
 
         case .slowField:
             for drone in activeDrones where !drone.isHit {
@@ -745,7 +767,7 @@ extension InPlaySKScene {
                     }
                 }
             ]))
-            showAidFloatingText("РЭБ АКТИВИРОВАНО", color: .systemPurple)
+            showAidFloatingText("EW ACTIVE", color: Constants.UIPalette.accentPrimaryBright)
 
         case .bonusWave:
             for i in 0..<5 {
@@ -979,7 +1001,7 @@ extension InPlaySKScene {
 
     func showHarmWarning() {
         let warning = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-        warning.text = "ПРР"
+        warning.text = "HARM"
         warning.fontSize = 32
         warning.fontColor = .yellow
         warning.position = CGPoint(x: frame.midX, y: frame.height - safeTop - 120)

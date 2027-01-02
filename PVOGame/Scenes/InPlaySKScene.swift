@@ -101,6 +101,8 @@ class InPlaySKScene: SKScene {
     var livesLabel: SKLabelNode?
     var startWaveButton: SKSpriteNode?
     var startWaveLabel: SKLabelNode?
+    var startWaveBonusGroup: SKNode?
+    var startWaveBonusLabel: SKLabelNode?
     var debugWaveInfoLabel: SKLabelNode?
     var debugKillLogLabel: SKLabelNode?
     var debugKillLogLines: [String] = []
@@ -122,6 +124,7 @@ class InPlaySKScene: SKScene {
     // Settings
     var settingsButton: SettingsButton?
     var settingsMenu: InGameSettingsMenu?
+    var pauseBackdropView: UIView?
 
     // Haptic feedback (prepared lazily, reused across taps)
     lazy var errorHaptic: UINotificationFeedbackGenerator = {
@@ -209,7 +212,7 @@ class InPlaySKScene: SKScene {
         let cols = Constants.TowerDefense.gridCols
         let rows = Constants.TowerDefense.gridRows
         let paletteHeight: CGFloat = 70 + safeBottom   // Tower palette above home indicator
-        let hudHeight: CGFloat = 64 + safeTop          // Top HUD below notch / Dynamic Island
+        let hudHeight: CGFloat = 74 + safeTop          // Top HUD below notch / Dynamic Island with clean bottom margin
         let cellWidth = frame.width / CGFloat(cols)
         let cellHeight = (frame.height - paletteHeight - hudHeight) / CGFloat(rows)
         let cellSize = min(cellWidth, cellHeight)
@@ -247,16 +250,50 @@ class InPlaySKScene: SKScene {
 
         let useIntegratedMap: Bool
         if let mapName = selectedLevel.backgroundImageName, UIImage(named: mapName) != nil {
+            let mapTex = SKTexture(imageNamed: mapName)
+            let mapWidth = max(totalWidth, frame.width)
             let mapNode = SKSpriteNode(
-                texture: SKTexture(imageNamed: mapName),
-                size: CGSize(width: totalWidth, height: totalHeight)
+                texture: mapTex,
+                size: CGSize(width: mapWidth, height: totalHeight)
             )
+            let mapBottomY = gridMap.origin.y
+            let mapTopY = gridMap.origin.y + totalHeight
             mapNode.position = CGPoint(
-                x: gridMap.origin.x + totalWidth / 2,
-                y: gridMap.origin.y + totalHeight / 2
+                x: frame.midX,
+                y: mapBottomY + totalHeight / 2
             )
             mapNode.zPosition = 0
             layer.addChild(mapNode)
+
+            // Dedicated unstretched dense 90-deg forest canopy above playable area (under HUD)
+            let topGap = max(0, frame.height - mapTopY)
+            if topGap > 0 {
+                if UIImage(named: "level1_top_forest") != nil {
+                    let topTex = SKTexture(imageNamed: "level1_top_forest")
+                    let aspect = topTex.size().height / max(topTex.size().width, 1)
+                    let naturalHeight = max(topGap + 8, frame.width * aspect)
+                    let topForest = SKSpriteNode(texture: topTex, size: CGSize(width: frame.width, height: naturalHeight))
+                    topForest.anchorPoint = CGPoint(x: 0.5, y: 0.0)
+                    topForest.position = CGPoint(x: frame.midX, y: mapTopY - 4)
+                    topForest.zPosition = 0.2
+                    layer.addChild(topForest)
+                }
+            }
+
+            // Dedicated unstretched uniform steel HQ hangar roofs below playable area (under tower dock)
+            let bottomGap = max(0, mapBottomY)
+            if bottomGap > 0 {
+                if UIImage(named: "level1_bottom_hq") != nil {
+                    let botTex = SKTexture(imageNamed: "level1_bottom_hq")
+                    let aspect = botTex.size().height / max(botTex.size().width, 1)
+                    let naturalHeight = max(bottomGap + 8, frame.width * aspect)
+                    let bottomHQ = SKSpriteNode(texture: botTex, size: CGSize(width: frame.width, height: naturalHeight))
+                    bottomHQ.anchorPoint = CGPoint(x: 0.5, y: 1.0)
+                    bottomHQ.position = CGPoint(x: frame.midX, y: mapBottomY + 2)
+                    bottomHQ.zPosition = 0.2
+                    layer.addChild(bottomHQ)
+                }
+            }
             useIntegratedMap = true
         } else {
             useIntegratedMap = false

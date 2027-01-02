@@ -1,0 +1,4 @@
+[submodule ".agents/vendor/impeccable"]
+	path = .agents/vendor/impeccable
+	url = https://github.com/pbakaus/impeccable.git
+	shallow = true

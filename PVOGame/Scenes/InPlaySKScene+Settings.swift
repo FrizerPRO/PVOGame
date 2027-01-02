@@ -58,6 +58,19 @@ extension InPlaySKScene {
     }
 
     func setupSettingsMenu(_ view: SKView) {
+        let backdrop = UIView(frame: view.bounds)
+        backdrop.translatesAutoresizingMaskIntoConstraints = false
+        backdrop.backgroundColor = Constants.UIPalette.backdrop
+        backdrop.isHidden = true
+        view.addSubview(backdrop)
+        NSLayoutConstraint.activate([
+            backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            backdrop.topAnchor.constraint(equalTo: view.topAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        pauseBackdropView = backdrop
+
         let width = view.frame.width * Constants.GameBalance.settingsMenuWidthRatio
         let menu = InGameSettingsMenu(
             frame: CGRect(x: 0, y: 0, width: width, height: Constants.GameBalance.settingsMenuHeight),
@@ -76,11 +89,16 @@ extension InPlaySKScene {
 
     func presentPauseMenu() {
         guard currentPhase == .build || currentPhase == .combat else { return }
+        dismissTowerActionPanel()
+        selectedTower?.hideRangeIndicator()
+        selectedTower = nil
+        pauseBackdropView?.isHidden = false
         settingsMenu?.isHidden = false
         isPaused = true
     }
 
     func resumeGame() {
+        pauseBackdropView?.isHidden = true
         settingsMenu?.isHidden = true
         // Reset lastUpdateTime so the next frame doesn't see a huge dt
         lastUpdateTime = 0

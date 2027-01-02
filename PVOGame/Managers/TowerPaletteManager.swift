@@ -16,11 +16,12 @@ class TowerPaletteManager {
     var instantCooldowns = false
 
     private var slotNodes: [SKSpriteNode] = []
+    private var slotBorders: [SKShapeNode] = []
     private var cardNodes: [SKNode] = []
     private var cooldownOverlays: [SKSpriteNode] = []
     private var costLabels: [SKLabelNode] = []
     private weak var container: SKNode?
-    private var slotSize: CGFloat = 56
+    private var slotSize: CGFloat = 60
     private var currentResources: Int = Int.max
 
     var selectedTowerType: TowerType? {
@@ -47,65 +48,142 @@ class TowerPaletteManager {
         selectedSlot = nil
 
         let count = max(slots.count, 1)
-        let spacing: CGFloat = count > 6 ? 4 : 8
+        let spacing: CGFloat = count > 6 ? 5 : 10
         let horizontalPadding: CGFloat = 24
         let maxSlotWidth = (scene.frame.width - horizontalPadding - spacing * CGFloat(count - 1)) / CGFloat(count)
-        slotSize = min(56, max(34, maxSlotWidth))
+        slotSize = min(64, max(38, maxSlotWidth))
+        let slotHeight: CGFloat = 64
 
         let totalWidth = CGFloat(count) * slotSize + CGFloat(count - 1) * spacing
         let startX = (scene.frame.width - totalWidth) / 2 + slotSize / 2
-        let yPos: CGFloat = safeBottom + 36
+        let yPos: CGFloat = safeBottom + 44
+
+        // Sunlit warm-steel tactical dock matching the HQ hangar roofs
+        let dockSize = CGSize(width: min(scene.frame.width - 16, totalWidth + 24), height: slotHeight + 16)
+        let dockImg = InPlaySKScene.renderBeveledPlate(
+            size: dockSize,
+            topColor: Constants.UIPalette.shaded(Constants.UIPalette.actionNeutral, factor: 0.72, alpha: 0.94),
+            bottomColor: Constants.UIPalette.shaded(Constants.UIPalette.actionNeutral, factor: 0.54, alpha: 0.96),
+            borderColor: Constants.UIPalette.borderInk,
+            lipColor: Constants.UIPalette.shaded(Constants.UIPalette.actionNeutral, factor: 0.36, alpha: 1.0),
+            cornerRadius: 12,
+            lipHeight: 3.5,
+            withRivets: true
+        )
+        let dock = SKSpriteNode(texture: SKTexture(image: dockImg), size: dockImg.size)
+        dock.position = CGPoint(x: scene.frame.midX, y: yPos)
+        dock.zPosition = -1
+        node.addChild(dock)
 
         slotNodes.removeAll()
+        slotBorders.removeAll()
         cardNodes.removeAll()
         cooldownOverlays.removeAll()
         costLabels.removeAll()
 
+        let texCache = AnimationTextureCache.shared
+
         for (i, type) in slots.enumerated() {
             let x = startX + CGFloat(i) * (slotSize + spacing)
             let bg = SKSpriteNode(
-                color: UIColor.darkGray.withAlphaComponent(0.5),
-                size: CGSize(width: slotSize, height: slotSize)
+                color: .clear,
+                size: CGSize(width: slotSize, height: slotHeight)
             )
             bg.position = CGPoint(x: x, y: yPos)
             bg.name = "paletteSlot_\(i)"
             node.addChild(bg)
             slotNodes.append(bg)
 
+            let cardBg = SKShapeNode(rectOf: CGSize(width: slotSize, height: slotHeight), cornerRadius: 9)
+            cardBg.fillColor = Constants.UIPalette.shaded(Constants.UIPalette.actionNeutral, factor: 0.44, alpha: 0.96)
+            cardBg.strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.75)
+            cardBg.lineWidth = 1.5
+            cardBg.zPosition = 0
+            cardBg.name = "paletteCard_\(i)"
+            bg.addChild(cardBg)
+            slotBorders.append(cardBg)
+
             let card = SKNode()
+            card.zPosition = 2
             card.name = "paletteCard_\(i)"
 
-            let iconSize = max(18, slotSize - 16)
-            let icon = SKSpriteNode(color: type.color, size: CGSize(width: iconSize, height: iconSize))
-            icon.name = "paletteCard_\(i)"
-            card.addChild(icon)
+            let iconBox = min(slotSize - 34, 24)
+            let iconContainer = SKNode()
+            iconContainer.position = CGPoint(x: 0, y: -1)
+            iconContainer.name = "paletteCard_\(i)"
+            if let towerTex = texCache.towerTextures[type], let baseTex = towerTex.base {
+                let baseSprite = SKSpriteNode(texture: baseTex, size: CGSize(width: iconBox, height: iconBox))
+                baseSprite.name = "paletteCard_\(i)"
+                iconContainer.addChild(baseSprite)
+                if let turretTex = towerTex.turret {
+                    let scale = iconBox / 42.0
+                    let turretSprite = SKSpriteNode(
+                        texture: turretTex,
+                        size: CGSize(width: towerTex.turretSize.width * scale, height: towerTex.turretSize.height * scale)
+                    )
+                    turretSprite.anchorPoint = towerTex.turretAnchor
+                    turretSprite.position = CGPoint(x: towerTex.turretPosition.x * scale, y: towerTex.turretPosition.y * scale - 1.5)
+                    turretSprite.zPosition = 1
+                    turretSprite.name = "paletteCard_\(i)"
+                    iconContainer.addChild(turretSprite)
+                }
+            } else {
+                let fallback = SKShapeNode(rectOf: CGSize(width: iconBox - 2, height: iconBox - 2), cornerRadius: 5)
+                fallback.fillColor = type.color
+                fallback.strokeColor = .clear
+                fallback.name = "paletteCard_\(i)"
+                iconContainer.addChild(fallback)
+            }
+            card.addChild(iconContainer)
 
-            let nameLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            let nameLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             nameLabel.text = type.displayName
             nameLabel.fontSize = slotSize < 44 ? 7 : 8
-            nameLabel.fontColor = .white
-            nameLabel.position = CGPoint(x: 0, y: iconSize / 2 + 2)
-            nameLabel.verticalAlignmentMode = .bottom
+            nameLabel.fontColor = Constants.UIPalette.textPrimary
+            nameLabel.position = CGPoint(x: 0, y: slotHeight / 2 - 9)
+            nameLabel.verticalAlignmentMode = .center
+            nameLabel.zPosition = 3
             nameLabel.name = "paletteCard_\(i)"
             card.addChild(nameLabel)
 
-            let costLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            // Shared currency coin icon + cost value aligned below the tower sprite
+            let coinSize: CGFloat = slotSize < 44 ? 9 : 11
+            let costRow = SKNode()
+            costRow.position = CGPoint(x: 0, y: -slotHeight / 2 + 10)
+            costRow.zPosition = 3
+            costRow.name = "paletteCard_\(i)"
+
+            let coinSprite = SKSpriteNode(
+                texture: InPlaySKScene.renderHudIcon("dp", size: coinSize),
+                size: CGSize(width: coinSize, height: coinSize)
+            )
+            coinSprite.name = "paletteCard_\(i)"
+
+            let costLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             costLabel.text = "\(type.cost)"
             costLabel.fontSize = slotSize < 44 ? 8 : 10
-            costLabel.fontColor = .systemYellow
-            costLabel.position = CGPoint(x: 0, y: -iconSize / 2 - 2)
-            costLabel.verticalAlignmentMode = .top
+            costLabel.fontColor = Constants.UIPalette.accentGold
+            costLabel.horizontalAlignmentMode = .left
+            costLabel.verticalAlignmentMode = .center
             costLabel.name = "paletteCard_\(i)"
-            card.addChild(costLabel)
+
+            let gap: CGFloat = 2.5
+            let textWidth = costLabel.frame.width
+            let rowWidth = coinSize + gap + textWidth
+            coinSprite.position = CGPoint(x: -rowWidth / 2 + coinSize / 2, y: 0)
+            costLabel.position = CGPoint(x: -rowWidth / 2 + coinSize + gap, y: 0)
+            costRow.addChild(coinSprite)
+            costRow.addChild(costLabel)
+            card.addChild(costRow)
             costLabels.append(costLabel)
 
             // Dark curtain shrinking downward as cooldown finishes (PvZ-style)
             let overlay = SKSpriteNode(
                 color: UIColor.black.withAlphaComponent(0.68),
-                size: CGSize(width: slotSize, height: slotSize)
+                size: CGSize(width: slotSize - 2, height: slotHeight - 2)
             )
             overlay.anchorPoint = CGPoint(x: 0.5, y: 0.0)
-            overlay.position = CGPoint(x: 0, y: -slotSize / 2)
+            overlay.position = CGPoint(x: 0, y: -(slotHeight - 2) / 2)
             overlay.yScale = 0
             overlay.zPosition = 5
             overlay.isHidden = true
@@ -128,6 +206,7 @@ class TowerPaletteManager {
         cooldownOverlays.removeAll()
         costLabels.removeAll()
         slotNodes.removeAll()
+        slotBorders.removeAll()
 
         container?.removeAllActions()
         container?.removeAllChildren()
@@ -183,7 +262,7 @@ class TowerPaletteManager {
         let onCooldown = isOnCooldown(at: index)
         let affordable = currentResources >= slots[index].cost
         cardNodes[index].alpha = (onCooldown || !affordable) ? 0.45 : 1.0
-        costLabels[index].fontColor = affordable ? .systemYellow : UIColor(white: 0.65, alpha: 1)
+        costLabels[index].fontColor = affordable ? Constants.UIPalette.accentGold : Constants.UIPalette.textSecondary
     }
 
     // MARK: - Selection & Placement Cooldown
@@ -211,10 +290,11 @@ class TowerPaletteManager {
             deselect()
             selectedSlot = idx
             if idx < cardNodes.count {
-                cardNodes[idx].run(SKAction.moveTo(y: 8, duration: 0.1))
+                cardNodes[idx].run(SKAction.moveTo(y: 5, duration: 0.1))
             }
-            if idx < slotNodes.count {
-                slotNodes[idx].color = UIColor.white.withAlphaComponent(0.3)
+            if idx < slotBorders.count {
+                slotBorders[idx].strokeColor = Constants.UIPalette.borderActive
+                slotBorders[idx].lineWidth = 2.2
             }
         }
         return true
@@ -225,8 +305,9 @@ class TowerPaletteManager {
             if prev < cardNodes.count {
                 cardNodes[prev].run(SKAction.moveTo(y: 0, duration: 0.1))
             }
-            if prev < slotNodes.count {
-                slotNodes[prev].color = UIColor.darkGray.withAlphaComponent(0.5)
+            if prev < slotBorders.count {
+                slotBorders[prev].strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.75)
+                slotBorders[prev].lineWidth = 1.5
             }
         }
         selectedSlot = nil

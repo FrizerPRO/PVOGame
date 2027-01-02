@@ -918,8 +918,8 @@ final class PVOGameTests: XCTestCase {
         scene.startCombatPhase()
         scene.logKill(weapon: "Gun", enemy: "Shahed")
 
-        XCTAssertNotNil(scene.debugWaveInfoLabel)
-        XCTAssertNotNil(scene.debugKillLogLabel)
+        XCTAssertNil(scene.debugWaveInfoLabel)
+        XCTAssertNil(scene.debugKillLogLabel)
         XCTAssertFalse(scene.debugKillLogLines.isEmpty)
 
         scene.stopGame()
@@ -1036,5 +1036,120 @@ final class PVOGameTests: XCTestCase {
         XCTAssertNotNil(scene.abilityManager.fighterButton)
         XCTAssertNotNil(scene.abilityManager.barrageButton)
         XCTAssertNil(scene.abilityManager.reloadButton)
+    }
+
+    func testEarlyStartButtonShowsActionAndBonus() {
+        let (scene, _) = makeScene()
+        scene.selectedLevel = LevelDefinition.campaignLevel1
+        scene.selectedCampaignLevelId = CampaignManager.shared.levels.first?.id
+        scene.startGame()
+
+        XCTAssertEqual(scene.startWaveLabel?.text, "START WAVE")
+        XCTAssertEqual(scene.startWaveBonusGroup?.isHidden, false)
+        XCTAssertEqual(scene.startWaveBonusLabel?.text, "+30")
+        XCTAssertEqual(scene.waveLabel?.text, "WAVE 0/3")
+
+        scene.interWaveCountdown = 0
+        scene.updateStartWaveButton()
+        XCTAssertEqual(scene.startWaveLabel?.text, "START WAVE")
+        XCTAssertEqual(scene.startWaveBonusGroup?.isHidden, true)
+    }
+
+    func testCaptureAllSevenUIScreensIfRequested() throws {
+        let triggerPath = "/tmp/pvo_capture_ui.trigger"
+        let envDir = ProcessInfo.processInfo.environment["PVO_CAPTURE_UI_DIR"]
+        let fileDir = (try? String(contentsOfFile: triggerPath, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let outputDir = (envDir?.isEmpty == false ? envDir : fileDir),
+              !outputDir.isEmpty else {
+            return
+        }
+
+        let dirURL = URL(fileURLWithPath: outputDir, isDirectory: true)
+        try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first,
+              let nav = window.rootViewController as? UINavigationController,
+              let gameVC = nav.viewControllers.first as? GameViewController,
+              let skView = gameVC.view as? SKView,
+              let scene = skView.scene as? InPlaySKScene else {
+            XCTFail("Expected live GameViewController with InPlaySKScene in key window")
+            return
+        }
+
+        func pump(_ duration: TimeInterval = 0.25) {
+            RunLoop.current.run(until: Date().addingTimeInterval(duration))
+        }
+
+        func capture(_ filename: String) throws {
+            pump(0.30)
+            let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+            let image = renderer.image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            guard let png = image.pngData() else {
+                XCTFail("Failed to encode PNG for \(filename)")
+                return
+            }
+            try png.write(to: dirURL.appendingPathComponent(filename))
+        }
+
+        // 1. Main Menu
+        scene.stopGame()
+        scene.showMainMenu()
+        try capture("01_main_menu.png")
+
+        // 2. Campaign Select
+        scene.showLevelSelect()
+        try capture("02_campaign_select.png")
+
+        // 3. Gameplay Build (Campaign Level 1)
+        let level1 = CampaignManager.shared.levels[0]
+        scene.selectedLevel = level1.definition
+        scene.selectedCampaignLevelId = level1.id
+        scene.startGame()
+        // Dismiss announcement banners for clean build HUD inspection
+        scene.enumerateChildNodes(withName: "//*") { node, _ in
+            if let label = node as? SKLabelNode,
+               (label.text == "WAVE 1" || label.text == level1.name.uppercased()) {
+                node.parent?.removeFromParent()
+            }
+        }
+        try capture("03_gameplay_build.png")
+
+        // 4. Gameplay Combat (place one ZU on a high-ground pad and start wave 1)
+        if let pad = scene.gridMap.fixedPads.first {
+            scene.towerPlacement.selectTowerType(.autocannon)
+            _ = scene.towerPlacement.placeTower(at: (pad.row, pad.col), economy: scene.economyManager)
+            scene.towerPlacement.selectTowerType(nil)
+        }
+        scene.startCombatPhase()
+        pump(2.2)
+        try capture("04_gameplay_combat.png")
+
+        // 5. Pause Menu
+        scene.presentPauseMenu()
+        try capture("05_pause_menu.png")
+
+        // 6. Victory
+        scene.resumeGame()
+        scene.score = 1250
+        scene.dronesDestroyed = 18
+        scene.lives = 18
+        scene.showCampaignVictory()
+        try capture("06_victory.png")
+
+        // 7. Defeat
+        scene.enumerateChildNodes(withName: "//victoryOverlay") { node, _ in node.removeFromParent() }
+        scene.gameWaveResults = [
+            (wave: 1, kills: 10, leaked: 0, livesLost: 0),
+            (wave: 2, kills: 12, leaked: 1, livesLost: 2),
+            (wave: 3, kills: 8, leaked: 4, livesLost: 18),
+        ]
+        scene.gameTotalLeakedByType = ["Shahed": 5]
+        scene.lives = 0
+        scene.triggerGameOver()
+        try capture("07_defeat.png")
     }
 }

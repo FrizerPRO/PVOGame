@@ -18,14 +18,26 @@ class SettingsButton: UIButton {
 
     private func setupUI() {
         translatesAutoresizingMaskIntoConstraints = false
-        backgroundColor = .black
-        layer.borderWidth = 2
-        layer.borderColor = UIColor.green.cgColor
-        layer.cornerRadius = 8
+        backgroundColor = .clear
+        let colors = InPlaySKScene.tacticalButtonColors(for: .hudNeutral)
+        let plate = InPlaySKScene.renderBeveledPlate(
+            size: Constants.GameBalance.settingsButtonSize,
+            topColor: colors.top,
+            bottomColor: colors.bottom,
+            borderColor: Constants.UIPalette.borderInk,
+            lipColor: colors.lip,
+            cornerRadius: 9,
+            lipHeight: 3.2,
+            withRivets: false
+        )
+        setBackgroundImage(plate, for: .normal)
+        imageEdgeInsets = UIEdgeInsets(top: 0, left: 0, bottom: 2, right: 0)
 
-        let image = UIImage(systemName: "gearshape.fill")
+        let config = UIImage.SymbolConfiguration(pointSize: 15, weight: .bold)
+        let image = UIImage(systemName: "pause.fill", withConfiguration: config)
         setImage(image, for: .normal)
-        tintColor = .green
+        tintColor = colors.text
+        accessibilityLabel = "Pause"
         addTarget(self, action: #selector(didTouchButton), for: .touchUpInside)
     }
 

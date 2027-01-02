@@ -518,11 +518,11 @@ extension InPlaySKScene {
         switch reason {
         case .insufficientFunds(let needed, let have):
             let missing = max(0, needed - have)
-            text = "НЕТ СРЕДСТВ: +\(missing) DP"
+            text = "NEED +\(missing) DP"
         case .invalidCell:
-            text = "ЗАНЯТО"
+            text = "OCCUPIED"
         case .offGrid:
-            text = "ВНЕ ЗОНЫ"
+            text = "OUT OF BOUNDS"
         }
 
         let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)

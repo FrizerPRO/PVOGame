@@ -22,8 +22,8 @@ class GameViewController: UIViewController {
         if let skView = view as? SKView {
             skView.presentScene(scene)
             skView.ignoresSiblingOrder = true
-            skView.showsFPS = true
-            skView.showsNodeCount = true
+            skView.showsFPS = false
+            skView.showsNodeCount = false
         }
     }
 
