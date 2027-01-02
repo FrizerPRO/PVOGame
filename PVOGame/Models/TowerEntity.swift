@@ -21,6 +21,31 @@ class TowerEntity: GKEntity {
     private(set) var turretNode: SKSpriteNode?
     private(set) var muzzleNode: SKSpriteNode?
 
+    // Soft radial shadow texture (feathered to 0 alpha at edges so there is no hard circle)
+    private static let softShadowTexture: SKTexture = {
+        let size = CGSize(width: 64, height: 64)
+        let renderer = UIGraphicsImageRenderer(size: size)
+        let image = renderer.image { ctx in
+            let cgCtx = ctx.cgContext
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let colors = [
+                UIColor(red: 0.10, green: 0.12, blue: 0.06, alpha: 0.30).cgColor,
+                UIColor(red: 0.10, green: 0.12, blue: 0.06, alpha: 0.14).cgColor,
+                UIColor(red: 0.10, green: 0.12, blue: 0.06, alpha: 0.0).cgColor,
+            ] as CFArray
+            let locations: [CGFloat] = [0.0, 0.55, 1.0]
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: locations) {
+                cgCtx.drawRadialGradient(
+                    gradient,
+                    startCenter: center, startRadius: 0,
+                    endCenter: center, endRadius: size.width / 2,
+                    options: []
+                )
+            }
+        }
+        return SKTexture(image: image)
+    }()
+
     // Magazine visual indicators
     private var ammoDots: [SKShapeNode] = []
     private var reloadArc: SKShapeNode?
@@ -56,6 +81,13 @@ class TowerEntity: GKEntity {
         spriteComponent.spriteNode.position = worldPosition
         spriteComponent.spriteNode.zPosition = 25
         addComponent(spriteComponent)
+
+        // Soft feathered contact shadow grounds the turret onto the map without a hard edge
+        let shadowSize = CGSize(width: renderSize.width * 1.15, height: renderSize.height * 1.15)
+        let contactShadow = SKSpriteNode(texture: Self.softShadowTexture, size: shadowSize)
+        contactShadow.position = CGPoint(x: 2.0, y: -2.5)
+        contactShadow.zPosition = -1
+        spriteComponent.spriteNode.addChild(contactShadow)
 
         // Turret / launcher / antenna / soldier child node
         if let turretTex = towerTex?.turret {
