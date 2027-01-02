@@ -10,6 +10,7 @@ class TowerPlacementManager {
     private(set) var selectedTowerType: TowerType?
     private var previewNode: SKSpriteNode?
     private var previewRangeNode: SKShapeNode?
+    private var padHighlightLayer: SKNode?
     var towers = [TowerEntity]()
 
     init(scene: InPlaySKScene) {
@@ -19,6 +20,63 @@ class TowerPlacementManager {
     func selectTowerType(_ type: TowerType?) {
         selectedTowerType = type
         clearPreview()
+        if let type {
+            showPadHighlights(for: type)
+        } else {
+            clearPadHighlights()
+        }
+    }
+
+    func showPadHighlights(for type: TowerType) {
+        clearPadHighlights()
+        guard let scene, !scene.gridMap.fixedPads.isEmpty else { return }
+
+        let layer = SKNode()
+        layer.name = "padHighlightLayer"
+        layer.zPosition = 18
+
+        let footprint = type.footprint
+
+        for coord in scene.gridMap.fixedPads {
+            guard scene.gridMap.canPlaceTower(atRow: coord.row, col: coord.col, footprint: footprint) else {
+                continue
+            }
+            let isHighGround = scene.gridMap.cell(atRow: coord.row, col: coord.col)?.terrain == .highGround
+            let ringRadius: CGFloat = isHighGround ? 31 : 27
+            let highlight = SKShapeNode(circleOfRadius: ringRadius)
+            highlight.position = scene.gridMap.worldPosition(forRow: coord.row, col: coord.col)
+            highlight.lineWidth = 2.2
+            if isHighGround {
+                highlight.strokeColor = UIColor(red: 1.0, green: 0.84, blue: 0.2, alpha: 0.95)
+                highlight.fillColor = UIColor(red: 1.0, green: 0.84, blue: 0.2, alpha: 0.16)
+
+                let badge = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+                badge.text = "+20%"
+                badge.fontSize = 9
+                badge.fontColor = UIColor(red: 1.0, green: 0.88, blue: 0.35, alpha: 1.0)
+                badge.verticalAlignmentMode = .center
+                badge.horizontalAlignmentMode = .center
+                badge.position = CGPoint(x: 0, y: ringRadius + 8)
+                highlight.addChild(badge)
+            } else {
+                highlight.strokeColor = UIColor(red: 0.52, green: 0.95, blue: 0.58, alpha: 0.88)
+                highlight.fillColor = UIColor(red: 0.52, green: 0.95, blue: 0.58, alpha: 0.12)
+            }
+
+            highlight.run(SKAction.repeatForever(SKAction.sequence([
+                SKAction.fadeAlpha(to: 0.45, duration: 0.65),
+                SKAction.fadeAlpha(to: 0.95, duration: 0.65),
+            ])))
+            layer.addChild(highlight)
+        }
+
+        scene.addChild(layer)
+        padHighlightLayer = layer
+    }
+
+    func clearPadHighlights() {
+        padHighlightLayer?.removeFromParent()
+        padHighlightLayer = nil
     }
 
     func showPreview(at gridPos: (row: Int, col: Int)) {
@@ -60,9 +118,11 @@ class TowerPlacementManager {
             rangeCircle = SKShapeNode(circleOfRadius: previewRange)
             rangeCircle.position = worldPos
         }
-        rangeCircle.strokeColor = canPlace ? towerColor.withAlphaComponent(0.3) : .red.withAlphaComponent(0.3)
-        rangeCircle.fillColor = canPlace ? towerColor.withAlphaComponent(0.05) : .red.withAlphaComponent(0.05)
-        rangeCircle.lineWidth = 1
+        let gold = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1.0)
+        let activeColor: UIColor = canPlace ? (onHighGround ? gold : towerColor) : .red
+        rangeCircle.strokeColor = activeColor.withAlphaComponent(0.72)
+        rangeCircle.fillColor = activeColor.withAlphaComponent(onHighGround && canPlace ? 0.14 : 0.08)
+        rangeCircle.lineWidth = onHighGround && canPlace ? 2.0 : 1.5
         rangeCircle.zPosition = 21
         scene.addChild(rangeCircle)
         previewRangeNode = rangeCircle
@@ -137,6 +197,7 @@ class TowerPlacementManager {
             tower.hideRangeIndicator()
         }
         towers.removeAll()
+        clearPadHighlights()
     }
 
     // MARK: - Drag Preview
@@ -174,10 +235,11 @@ class TowerPlacementManager {
         let path = GridMap.pathFromRadii(currentRadii)
         let rangeNode = SKShapeNode(path: path)
         rangeNode.position = .zero
-        let tintColor: UIColor = valid ? type.color : .red
-        rangeNode.strokeColor = tintColor.withAlphaComponent(0.3)
-        rangeNode.fillColor = tintColor.withAlphaComponent(0.05)
-        rangeNode.lineWidth = 1
+        let gold = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1.0)
+        let tintColor: UIColor = valid ? (onHighGround ? gold : type.color) : .red
+        rangeNode.strokeColor = tintColor.withAlphaComponent(0.72)
+        rangeNode.fillColor = tintColor.withAlphaComponent(onHighGround && valid ? 0.14 : 0.08)
+        rangeNode.lineWidth = onHighGround && valid ? 2.0 : 1.5
         rangeNode.zPosition = -1
         sprite.addChild(rangeNode)
 
@@ -243,9 +305,11 @@ class TowerPlacementManager {
         currentRadii = targetRadii
 
         // Update colors
-        let tintColor: UIColor = valid ? type.color : .red
-        range.strokeColor = tintColor.withAlphaComponent(0.3)
-        range.fillColor = tintColor.withAlphaComponent(0.05)
+        let gold = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1.0)
+        let tintColor: UIColor = valid ? (onHighGround ? gold : type.color) : .red
+        range.strokeColor = tintColor.withAlphaComponent(0.72)
+        range.fillColor = tintColor.withAlphaComponent(onHighGround && valid ? 0.14 : 0.08)
+        range.lineWidth = onHighGround && valid ? 2.0 : 1.5
         range.alpha = 1.0
 
         // Morph path frame-by-frame: interpolate each polar radius from old → new

@@ -242,27 +242,48 @@ class InPlaySKScene: SKScene {
 
         let cellSize = gridMap.cellSize
         let tileSize = cellSize
+        let totalWidth = cellSize.width * CGFloat(gridMap.cols)
+        let totalHeight = cellSize.height * CGFloat(gridMap.rows)
+
+        let useIntegratedMap: Bool
+        if let mapName = selectedLevel.backgroundImageName, UIImage(named: mapName) != nil {
+            let mapNode = SKSpriteNode(
+                texture: SKTexture(imageNamed: mapName),
+                size: CGSize(width: totalWidth, height: totalHeight)
+            )
+            mapNode.position = CGPoint(
+                x: gridMap.origin.x + totalWidth / 2,
+                y: gridMap.origin.y + totalHeight / 2
+            )
+            mapNode.zPosition = 0
+            layer.addChild(mapNode)
+            useIntegratedMap = true
+        } else {
+            useIntegratedMap = false
+        }
 
         for row in 0..<gridMap.rows {
             for col in 0..<gridMap.cols {
                 guard let cell = gridMap.cell(atRow: row, col: col) else { continue }
                 let pos = gridMap.worldPosition(forRow: row, col: col)
 
-                // Base tile. Concealed cells use tile_settlement as base; tile_concealed is
-                // a transparent foliage overlay drawn above any tower placed here.
-                let baseTerrain: CellTerrain = (cell.terrain == .concealed) ? .settlement : cell.terrain
-                let tile: SKSpriteNode
-                if let texture = Self.textureForTerrain(baseTerrain) {
-                    tile = SKSpriteNode(texture: texture, size: tileSize)
-                } else {
-                    tile = SKSpriteNode(
-                        color: colorForTerrain(cell.terrain, row: row, col: col),
-                        size: tileSize
-                    )
+                if !useIntegratedMap {
+                    // Base tile. Concealed cells use tile_settlement as base; tile_concealed is
+                    // a transparent foliage overlay drawn above any tower placed here.
+                    let baseTerrain: CellTerrain = (cell.terrain == .concealed) ? .settlement : cell.terrain
+                    let tile: SKSpriteNode
+                    if let texture = Self.textureForTerrain(baseTerrain) {
+                        tile = SKSpriteNode(texture: texture, size: tileSize)
+                    } else {
+                        tile = SKSpriteNode(
+                            color: colorForTerrain(cell.terrain, row: row, col: col),
+                            size: tileSize
+                        )
+                    }
+                    tile.position = pos
+                    tile.zPosition = 1
+                    layer.addChild(tile)
                 }
-                tile.position = pos
-                tile.zPosition = 1
-                layer.addChild(tile)
 
                 // Foliage overlay for concealed tiles — sits above towers (z=25), below
                 // projectiles (z=41+) so tree crowns visually cover tower edges while the
@@ -272,6 +293,32 @@ class InPlaySKScene: SKScene {
                     let overlay = SKSpriteNode(texture: overlayTex, size: tileSize)
                     overlay.position = pos
                     concealed.addChild(overlay)
+                }
+
+                // For levels without an integrated illustrated map, render diegetic pad sprites
+                // (integrated maps like level1_map.png already bake hills & earth pads seamlessly).
+                let coord = GridCoord(row: row, col: col)
+                if !useIntegratedMap && gridMap.fixedPads.contains(coord) {
+                    if cell.terrain == .highGround,
+                       let rockTex = Self.textureForTerrain(.highGround) {
+                        let rockSprite = SKSpriteNode(texture: rockTex, size: CGSize(width: 70, height: 70))
+                        rockSprite.position = pos
+                        rockSprite.zPosition = 2.5
+                        layer.addChild(rockSprite)
+                    } else if UIImage(named: "pad_ground") != nil {
+                        let padSprite = SKSpriteNode(
+                            texture: SKTexture(imageNamed: "pad_ground"),
+                            size: CGSize(width: 60, height: 60)
+                        )
+                        padSprite.position = pos
+                        padSprite.zPosition = 2.5
+                        layer.addChild(padSprite)
+                    } else {
+                        let padMarker = makeFixedPadMarker(for: coord, terrain: cell.terrain, cellSize: cellSize)
+                        padMarker.position = pos
+                        padMarker.zPosition = 4
+                        layer.addChild(padMarker)
+                    }
                 }
             }
         }
@@ -289,6 +336,72 @@ class InPlaySKScene: SKScene {
             addChild(drones)
             droneLayer = drones
         }
+    }
+
+    private func makeFixedPadMarker(for coord: GridCoord, terrain: CellTerrain, cellSize: CGSize) -> SKNode {
+        let container = SKNode()
+        container.name = "fixedPad_\(coord.row)_\(coord.col)"
+
+        let padW = max(50, cellSize.width + 10)
+        let padH = max(50, cellSize.height + 10)
+        let padRect = CGRect(x: -padW / 2, y: -padH / 2, width: padW, height: padH)
+        let isHighGround = (terrain == .highGround)
+
+        let base = SKShapeNode(rect: padRect, cornerRadius: 6)
+        base.fillColor = isHighGround
+            ? UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 0.12)
+            : UIColor(red: 0.16, green: 0.18, blue: 0.17, alpha: 0.42)
+        base.strokeColor = isHighGround
+            ? UIColor(red: 0.96, green: 0.78, blue: 0.24, alpha: 0.9)
+            : UIColor(white: 0.85, alpha: 0.55)
+        base.lineWidth = isHighGround ? 1.8 : 1.2
+        container.addChild(base)
+
+        // Corner tactical brackets
+        let inset: CGFloat = 2.5
+        let arm = min(padW, padH) * 0.22
+        let hw = padW / 2 - inset
+        let hh = padH / 2 - inset
+        let bracketPath = CGMutablePath()
+        // Top-left
+        bracketPath.move(to: CGPoint(x: -hw, y: hh - arm))
+        bracketPath.addLine(to: CGPoint(x: -hw, y: hh))
+        bracketPath.addLine(to: CGPoint(x: -hw + arm, y: hh))
+        // Top-right
+        bracketPath.move(to: CGPoint(x: hw - arm, y: hh))
+        bracketPath.addLine(to: CGPoint(x: hw, y: hh))
+        bracketPath.addLine(to: CGPoint(x: hw, y: hh - arm))
+        // Bottom-left
+        bracketPath.move(to: CGPoint(x: -hw, y: -hh + arm))
+        bracketPath.addLine(to: CGPoint(x: -hw, y: -hh))
+        bracketPath.addLine(to: CGPoint(x: -hw + arm, y: -hh))
+        // Bottom-right
+        bracketPath.move(to: CGPoint(x: hw - arm, y: -hh))
+        bracketPath.addLine(to: CGPoint(x: hw, y: -hh))
+        bracketPath.addLine(to: CGPoint(x: hw, y: -hh + arm))
+
+        let brackets = SKShapeNode(path: bracketPath)
+        brackets.strokeColor = isHighGround
+            ? UIColor(red: 1.0, green: 0.86, blue: 0.35, alpha: 0.95)
+            : UIColor(white: 0.88, alpha: 0.75)
+        brackets.fillColor = .clear
+        brackets.lineWidth = 1.5
+        brackets.zPosition = 1
+        container.addChild(brackets)
+
+        if isHighGround {
+            let bonusLabel = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+            bonusLabel.text = "+20%"
+            bonusLabel.fontSize = 7
+            bonusLabel.fontColor = UIColor(red: 1.0, green: 0.86, blue: 0.35, alpha: 0.85)
+            bonusLabel.verticalAlignmentMode = .center
+            bonusLabel.horizontalAlignmentMode = .center
+            bonusLabel.position = CGPoint(x: 0, y: -padH / 2 + 6)
+            bonusLabel.zPosition = 2
+            container.addChild(bonusLabel)
+        }
+
+        return container
     }
 
     private static var terrainTextureCache: [CellTerrain: SKTexture?] = [:]

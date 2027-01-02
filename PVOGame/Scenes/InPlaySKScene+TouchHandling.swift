@@ -30,8 +30,23 @@ extension InPlaySKScene {
             state.previewNode?.removeFromParent()
             state.rangeNode?.removeAllActions()
             state.rangeNode?.removeFromParent()
+            towerPlacement.clearPadHighlights()
         }
         dragState = nil
+    }
+
+    /// Resolves a touch/drag world point to a placement grid coordinate.
+    /// When the level uses fixed AA pads, magnetically snaps to the nearest available pad.
+    private func resolvedPlacementGridPos(for location: CGPoint, towerType: TowerType) -> (row: Int, col: Int)? {
+        if !gridMap.fixedPads.isEmpty {
+            let snapRadius = gridMap.cellSize.width * 1.8
+            return gridMap.nearestAvailablePad(
+                to: location,
+                maxDistance: snapRadius,
+                footprint: towerType.footprint
+            )
+        }
+        return gridMap.gridPosition(for: location)
     }
 
     func beginLevelSelectTouch(at location: CGPoint) {
@@ -244,10 +259,11 @@ extension InPlaySKScene {
             towerPalette.deselect()
             towerPlacement.selectTowerType(nil)
             towerPlacement.clearPreview()
+            towerPlacement.showPadHighlights(for: state.towerType)
             towerPalette.grayOutCard(at: state.slotIndex)
 
-            // Create preview at nearest grid cell or at finger position
-            if let gridPos = gridMap.gridPosition(for: location) {
+            // Create preview at nearest grid cell (or snapped pad) or at finger position
+            if let gridPos = resolvedPlacementGridPos(for: location, towerType: state.towerType) {
                 if let preview = towerPlacement.createDragPreview(type: state.towerType, at: gridPos) {
                     state.previewNode = preview.sprite
                     state.rangeNode = preview.range
@@ -265,8 +281,8 @@ extension InPlaySKScene {
         }
 
         // Drag is active — update preview position
-        if let gridPos = gridMap.gridPosition(for: location) {
-            // On the grid — snap to cells
+        if let gridPos = resolvedPlacementGridPos(for: location, towerType: state.towerType) {
+            // On the grid — snap to cells (or nearest available fixed pad)
             let sameCell = state.currentGridPos.map { $0.row == gridPos.row && $0.col == gridPos.col } ?? false
             if !sameCell, let sprite = state.previewNode, let range = state.rangeNode {
                 towerPlacement.updateDragPreview(
@@ -277,7 +293,7 @@ extension InPlaySKScene {
                 dragState = state
             }
         } else {
-            // Outside grid — follow finger
+            // Outside grid (or too far from any free pad) — follow finger
             if let sprite = state.previewNode, let range = state.rangeNode {
                 towerPlacement.moveDragPreviewFreeform(sprite: sprite, range: range, to: location)
                 state.currentGridPos = nil
@@ -337,6 +353,7 @@ extension InPlaySKScene {
                 state.previewNode?.removeFromParent()
                 state.rangeNode?.removeAllActions()
                 state.rangeNode?.removeFromParent()
+                towerPlacement.clearPadHighlights()
                 dragState = nil
                 return
             }
@@ -359,7 +376,7 @@ extension InPlaySKScene {
                 }
             } else {
                 feedbackPos = state.previewNode?.position ?? location
-                reason = .offGrid
+                reason = gridMap.gridPosition(for: location) != nil ? .invalidCell : .offGrid
             }
 
             showInvalidPlacementFeedback(reason: reason, at: feedbackPos)
@@ -369,6 +386,7 @@ extension InPlaySKScene {
             triggerErrorHaptic()
         }
 
+        towerPlacement.clearPadHighlights()
         dragState = nil
     }
 
@@ -425,8 +443,8 @@ extension InPlaySKScene {
 
         // Grid tap for tower placement or tower info
         dismissSettlementActionPanel()
-        if let gridPos = gridMap.gridPosition(for: location) {
-            if let selectedType = towerPlacement.selectedTowerType, !isNightWave {
+        if let selectedType = towerPlacement.selectedTowerType, !isNightWave {
+            if let gridPos = resolvedPlacementGridPos(for: location, towerType: selectedType) {
                 let footprint = selectedType.footprint
                 let anchor = TowerPlacementManager.clampedAnchor(
                     row: gridPos.row, col: gridPos.col, footprint: footprint, in: gridMap)
@@ -438,12 +456,12 @@ extension InPlaySKScene {
                     }
                     updateHUD()
                 }
-            } else {
-                if let tower = towerPlacement.towerAt(gridPos: gridPos) {
-                    handleTowerTap(tower)
-                } else if let settlement = settlementManager?.settlement(atRow: gridPos.row, col: gridPos.col) {
-                    handleSettlementTap(settlement)
-                }
+            }
+        } else if let gridPos = gridMap.gridPosition(for: location) {
+            if let tower = towerPlacement.towerAt(gridPos: gridPos) {
+                handleTowerTap(tower)
+            } else if let settlement = settlementManager?.settlement(atRow: gridPos.row, col: gridPos.col) {
+                handleSettlementTap(settlement)
             }
         }
     }

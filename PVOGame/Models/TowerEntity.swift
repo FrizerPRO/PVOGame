@@ -30,6 +30,7 @@ class TowerEntity: GKEntity {
         super.init()
 
         let cellBase: CGFloat = Constants.SpriteSize.towerBase
+        let visualScale: CGFloat = cellBase / 38.0
         let footprint = towerType.footprint
         let footprintSize = CGSize(
             width: cellBase * CGFloat(footprint.cols),
@@ -37,10 +38,12 @@ class TowerEntity: GKEntity {
         )
         let cache = AnimationTextureCache.shared
         let towerTex = cache.towerTextures[towerType]
-        // Visible sprite size: prefer the aspect-preserving override when the
-        // texture has been cropped to its content bbox; otherwise fall back to
-        // the full footprint rectangle.
-        let renderSize = towerTex?.baseRenderSize ?? footprintSize
+        let renderSize: CGSize
+        if let overrideSize = towerTex?.baseRenderSize {
+            renderSize = CGSize(width: overrideSize.width * visualScale, height: overrideSize.height * visualScale)
+        } else {
+            renderSize = footprintSize
+        }
 
         // Base sprite: use texture if available, otherwise fall back to colored square
         let spriteComponent: SpriteComponent
@@ -56,18 +59,32 @@ class TowerEntity: GKEntity {
 
         // Turret / launcher / antenna / soldier child node
         if let turretTex = towerTex?.turret {
-            let turret = SKSpriteNode(texture: turretTex, size: towerTex!.turretSize)
+            let scaledTurretSize = CGSize(
+                width: towerTex!.turretSize.width * visualScale,
+                height: towerTex!.turretSize.height * visualScale
+            )
+            let turret = SKSpriteNode(texture: turretTex, size: scaledTurretSize)
             turret.anchorPoint = towerTex!.turretAnchor
             turret.zPosition = 2  // above base
-            turret.position = towerTex!.turretPosition
+            turret.position = CGPoint(
+                x: towerTex!.turretPosition.x * visualScale,
+                y: towerTex!.turretPosition.y * visualScale
+            )
             spriteComponent.spriteNode.addChild(turret)
             self.turretNode = turret
 
             // Muzzle flash child (gun towers only)
             if let muzzleTex = towerTex?.muzzle {
-                let muzzle = SKSpriteNode(texture: muzzleTex, size: towerTex!.muzzleSize)
+                let scaledMuzzleSize = CGSize(
+                    width: towerTex!.muzzleSize.width * visualScale,
+                    height: towerTex!.muzzleSize.height * visualScale
+                )
+                let muzzle = SKSpriteNode(texture: muzzleTex, size: scaledMuzzleSize)
                 muzzle.zPosition = 3  // above turret
-                muzzle.position = towerTex!.muzzleOffsetLeft  // default position
+                muzzle.position = CGPoint(
+                    x: towerTex!.muzzleOffsetLeft.x * visualScale,
+                    y: towerTex!.muzzleOffsetLeft.y * visualScale
+                )
                 muzzle.isHidden = true
                 turret.addChild(muzzle)
                 self.muzzleNode = muzzle

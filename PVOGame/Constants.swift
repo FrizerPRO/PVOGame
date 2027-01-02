@@ -679,20 +679,20 @@ class Constants{
 
     // MARK: - Sprite Sizes
     struct SpriteSize {
-        static let towerBase: CGFloat = 38
-        static let towerPreview: CGFloat = 32
-        static let settlement: CGFloat = 34
-        static let shahed: CGFloat = 28
-        static let kamikaze = CGSize(width: 16, height: 18)
-        static let ewDrone: CGFloat = 48
-        static let lancet = CGSize(width: 18, height: 22)
-        static let orlan: CGFloat = 40
-        static let heavyDroneBase: CGFloat = 36
-        static let cruiseMissile = CGSize(width: 10, height: 28)
-        static let harmMissile = CGSize(width: 9, height: 26)
-        static let enemyMissile = CGSize(width: 22, height: 38)
-        static let swarmUnit: CGFloat = 5
-        static let attackDrone: CGFloat = 30
+        static let towerBase: CGFloat = 46
+        static let towerPreview: CGFloat = 42
+        static let settlement: CGFloat = 42
+        static let shahed: CGFloat = 32
+        static let kamikaze = CGSize(width: 19, height: 21)
+        static let ewDrone: CGFloat = 54
+        static let lancet = CGSize(width: 21, height: 25)
+        static let orlan: CGFloat = 44
+        static let heavyDroneBase: CGFloat = 42
+        static let cruiseMissile = CGSize(width: 12, height: 32)
+        static let harmMissile = CGSize(width: 11, height: 30)
+        static let enemyMissile = CGSize(width: 24, height: 42)
+        static let swarmUnit: CGFloat = 6
+        static let attackDrone: CGFloat = 34
     }
 
     // MARK: - Terrain Zone Constants

@@ -23,6 +23,11 @@ enum CellTerrain: Int {
     }
 }
 
+struct GridCoord: Hashable {
+    let row: Int
+    let col: Int
+}
+
 struct GridCell {
     let row: Int
     let col: Int
@@ -40,6 +45,8 @@ class GridMap {
     let origin: CGPoint
     private(set) var cells: [[GridCell]]
     private(set) var dronePaths: [DroneFlightPath]
+    private(set) var fixedPads: Set<GridCoord> = []
+    private(set) var fixedPadVisualCenters: [GridCoord: (colF: CGFloat, rowF: CGFloat)] = [:]
 
     init(rows: Int, cols: Int, cellSize: CGSize, origin: CGPoint) {
         self.rows = rows
@@ -69,6 +76,16 @@ class GridMap {
                 cells[row][col].terrain = CellTerrain(rawValue: value) ?? .ground
             }
         }
+        fixedPads = Set(level.fixedPadCoords.compactMap { coord in
+            guard coord.row >= 0, coord.row < rows, coord.col >= 0, coord.col < cols else { return nil }
+            return GridCoord(row: coord.row, col: coord.col)
+        })
+        fixedPadVisualCenters = Dictionary(
+            uniqueKeysWithValues: level.fixedPadVisualCenters.compactMap { entry in
+                guard entry.row >= 0, entry.row < rows, entry.col >= 0, entry.col < cols else { return nil }
+                return (GridCoord(row: entry.row, col: entry.col), (colF: entry.colF, rowF: entry.rowF))
+            }
+        )
         dronePaths = level.dronePaths.map { def in
             DroneFlightPath(
                 waypoints: def.gridWaypoints.map { worldPosition(forRow: $0.row, col: $0.col) },
@@ -84,6 +101,13 @@ class GridMap {
 
     /// World-space center of a multi-cell footprint anchored at (row, col) as its top-left cell.
     func worldPosition(forRow row: Int, col: Int, footprint: (rows: Int, cols: Int)) -> CGPoint {
+        if footprint.rows == 1, footprint.cols == 1,
+           let custom = fixedPadVisualCenters[GridCoord(row: row, col: col)] {
+            return CGPoint(
+                x: origin.x + custom.colF * cellSize.width,
+                y: origin.y + (CGFloat(rows) - custom.rowF) * cellSize.height
+            )
+        }
         let centerCol = CGFloat(col) + CGFloat(footprint.cols) / 2.0
         let centerRowFromTop = CGFloat(row) + CGFloat(footprint.rows) / 2.0
         // Grid y-axis grows downward (row 0 at top); screen y grows upward, hence the flip.
@@ -107,10 +131,14 @@ class GridMap {
     }
 
     /// Every cell in the footprint must be placeable, unoccupied, and settlement-free.
+    /// When the level defines fixed tactical pads, the anchor must also be a pad cell.
     func canPlaceTower(atRow row: Int, col: Int, footprint: (rows: Int, cols: Int)) -> Bool {
         guard row >= 0, col >= 0,
               row + footprint.rows <= rows,
               col + footprint.cols <= cols else { return false }
+        if !fixedPads.isEmpty && !fixedPads.contains(GridCoord(row: row, col: col)) {
+            return false
+        }
         for r in row..<(row + footprint.rows) {
             for c in col..<(col + footprint.cols) {
                 let cell = cells[r][c]
@@ -120,6 +148,46 @@ class GridMap {
             }
         }
         return true
+    }
+
+    /// Returns the nearest available fixed pad within `maxDistance` of `worldPoint`,
+    /// or `nil` if no placeable pad lies within the snap radius.
+    func nearestAvailablePad(
+        to worldPoint: CGPoint,
+        maxDistance: CGFloat,
+        footprint: (rows: Int, cols: Int) = (rows: 1, cols: 1)
+    ) -> (row: Int, col: Int)? {
+        guard !fixedPads.isEmpty else { return nil }
+        var bestCoord: GridCoord?
+        var bestDist = maxDistance
+        for coord in fixedPads {
+            guard canPlaceTower(atRow: coord.row, col: coord.col, footprint: footprint) else { continue }
+            let padCenter = worldPosition(forRow: coord.row, col: coord.col)
+            let dist = hypot(worldPoint.x - padCenter.x, worldPoint.y - padCenter.y)
+            guard dist <= bestDist else { continue }
+            if let existing = bestCoord, dist == bestDist {
+                if coord.row > existing.row || (coord.row == existing.row && coord.col >= existing.col) {
+                    continue
+                }
+            }
+            bestDist = dist
+            bestCoord = coord
+        }
+        guard let best = bestCoord else { return nil }
+        return (row: best.row, col: best.col)
+    }
+
+    /// Returns the count of currently placeable 1×1 cells (free pads when fixed pads are active).
+    func buildableCellCount() -> Int {
+        var count = 0
+        for row in 0..<rows {
+            for col in 0..<cols {
+                if canPlaceTower(atRow: row, col: col) {
+                    count += 1
+                }
+            }
+        }
+        return count
     }
 
     @discardableResult
@@ -458,11 +526,12 @@ class GridMap {
                 // Anchor + footprint must fit within edge-restricted bounds
                 guard row >= minEdge, row + footprint.rows <= rows - minEdge else { continue }
                 guard col >= minEdge, col + footprint.cols <= cols - minEdge else { continue }
-                // Every cell in the footprint must be placeable
+                // Every cell in the footprint must be placeable and clear of fixed AA pads
                 var allPlaceable = true
                 for r in row..<(row + footprint.rows) {
                     for c in col..<(col + footprint.cols) {
-                        if !cells[r][c].terrain.isTowerPlaceable {
+                        if !cells[r][c].terrain.isTowerPlaceable
+                            || fixedPads.contains(GridCoord(row: r, col: c)) {
                             allPlaceable = false
                             break
                         }

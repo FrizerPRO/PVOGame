@@ -289,6 +289,9 @@ struct LevelDefinition {
     let prePlacedTowers: [(row: Int, col: Int, type: TowerType)]
     let abilitiesEnabled: Bool
     let waveCompletionBonus: Int
+    let fixedPadCoords: [(row: Int, col: Int)]
+    let fixedPadVisualCenters: [(row: Int, col: Int, colF: CGFloat, rowF: CGFloat)]
+    let backgroundImageName: String?
 
     init(gridLayout: [[Int]], dronePaths: [DronePathDefinition],
          waves: [WaveDefinition], startingResources: Int,
@@ -300,7 +303,10 @@ struct LevelDefinition {
          infiniteLives: Bool = false,
          prePlacedTowers: [(row: Int, col: Int, type: TowerType)] = [],
          abilitiesEnabled: Bool = true,
-         waveCompletionBonus: Int = Constants.TowerDefense.waveCompletionBonus) {
+         waveCompletionBonus: Int = Constants.TowerDefense.waveCompletionBonus,
+         fixedPadCoords: [(row: Int, col: Int)] = [],
+         fixedPadVisualCenters: [(row: Int, col: Int, colF: CGFloat, rowF: CGFloat)] = [],
+         backgroundImageName: String? = nil) {
         self.gridLayout = gridLayout
         self.dronePaths = dronePaths
         self.waves = waves
@@ -314,7 +320,22 @@ struct LevelDefinition {
         self.prePlacedTowers = prePlacedTowers
         self.abilitiesEnabled = abilitiesEnabled
         self.waveCompletionBonus = waveCompletionBonus
+        self.fixedPadCoords = fixedPadCoords
+        self.fixedPadVisualCenters = fixedPadVisualCenters
+        self.backgroundImageName = backgroundImageName
     }
+
+    // 16 well-spaced tactical fire positions matching sharedLayout's 5 highGround
+    // cells, 2 concealed cells, and 9 lowland concrete pads (no two adjacent).
+    private static let sharedFixedPads: [(row: Int, col: Int)] = [
+        (1, 1), (1, 4), (1, 8),
+        (4, 1), (4, 4), (4, 7),
+        (7, 2), (7, 5), (7, 8),
+        (10, 1), (10, 4), (10, 6),
+        (11, 8),
+        (12, 2), (12, 5),
+        (13, 7),
+    ]
 
     // 0 = ground, 1 = highGround (+range), 2 = blocked, 3 = HQ, 5 = concealed (HARM-immune)
     static let level1: LevelDefinition = {
@@ -407,7 +428,8 @@ struct LevelDefinition {
             gridLayout: layout,
             dronePaths: [pathA, pathB, pathC],
             waves: waves,
-            startingResources: Constants.TowerDefense.startingResources
+            startingResources: Constants.TowerDefense.startingResources,
+            fixedPadCoords: sharedFixedPads
         )
     }()
 
@@ -415,18 +437,18 @@ struct LevelDefinition {
     private static var sharedPaths: [DronePathDefinition] { level1.dronePaths }
     private static var sharedLayout: [[Int]] { level1.gridLayout }
 
-    // Clean tutorial layout: no HARM-only concealment tiles, 3 symmetric high-ground positions
+    // Clean tutorial layout: 3 symmetric high-ground plateaus on clean meadow map
     private static let tutorialLayout: [[Int]] = [
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 1, 0, 0, 0, 0, 0, 0, 1, 0],  // twin flank high ground
+        [0, 1, 0, 0, 0, 0, 0, 0, 1, 0],  // twin flank high-ground plateaus
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],  // central high ground
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],  // lower-center high-ground plateau
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -448,7 +470,26 @@ struct LevelDefinition {
                                settlementCount: 0,
                                guaranteedTowers: [.autocannon, .autocannon],
                                abilitiesEnabled: false,
-                               waveCompletionBonus: 65)
+                               waveCompletionBonus: 65,
+                               fixedPadCoords: [
+                                   (2, 3), (2, 6),
+                                   (4, 1), (4, 8),
+                                   (6, 3), (6, 6),
+                                   (9, 5),
+                                   (12, 2), (12, 8),
+                               ],
+                               fixedPadVisualCenters: [
+                                   (2, 3, 3.38, 2.58),
+                                   (2, 6, 6.28, 2.58),
+                                   (4, 1, 1.25, 4.35),
+                                   (4, 8, 8.75, 4.35),
+                                   (6, 3, 3.38, 6.58),
+                                   (6, 6, 6.28, 6.58),
+                                   (9, 5, 6.00, 9.15),
+                                   (12, 2, 2.32, 12.45),
+                                   (12, 8, 8.15, 12.45),
+                               ],
+                               backgroundImageName: "level1_map")
     }()
 
     // MARK: - Campaign Level 2: Night Alarm (5 waves — ZU + RLS, night drones)
@@ -464,7 +505,8 @@ struct LevelDefinition {
                                waves: w, startingResources: 350,
                                availableTowers: [.autocannon, .radar, .oilRefinery],
                                settlementCount: 0,
-                               guaranteedTowers: [.autocannon, .autocannon, .radar])
+                               guaranteedTowers: [.autocannon, .autocannon, .radar],
+                               fixedPadCoords: sharedFixedPads)
     }()
 
     // MARK: - Campaign Level 3: Missile Strike (5 waves — + Interceptor, Grad missiles)
@@ -480,7 +522,8 @@ struct LevelDefinition {
                                waves: w, startingResources: 400,
                                availableTowers: [.autocannon, .radar, .interceptor, .oilRefinery],
                                settlementCount: 0,
-                               guaranteedTowers: [.autocannon, .radar, .interceptor])
+                               guaranteedTowers: [.autocannon, .radar, .interceptor],
+                               fixedPadCoords: sharedFixedPads)
     }()
 
     // MARK: - Campaign Level 4: People's Defense (5 waves — + PZRK, Shaheds + FPV)

@@ -64,14 +64,14 @@ enum TowerType: String, CaseIterable {
 
     var baseRange: CGFloat {
         switch self {
-        case .autocannon: return 120
-        case .ciws: return 80
+        case .autocannon: return 135
+        case .ciws: return 90
         case .samLauncher: return Constants.GameBalance.standardRocketSpec.maxFlightDistance
         case .interceptor: return Constants.GameBalance.interceptorRocketBaseSpec.maxFlightDistance
-        case .radar: return 130
+        case .radar: return 145
         case .ewTower: return Constants.EW.ewTowerRange
-        case .pzrk: return 80  // short detection range; missile chases further
-        case .gepard: return 100
+        case .pzrk: return 90  // short detection range; missile chases further
+        case .gepard: return 115
         case .oilRefinery: return 0
         }
     }

@@ -145,6 +145,50 @@ final class PVOGameTests: XCTestCase {
         XCTAssertFalse(grid.canPlaceTower(atRow: 3, col: 1))
     }
 
+    func testFixedPadsRestrictPlacementAndSnapMagnetically() {
+        let grid = GridMap(
+            rows: Constants.TowerDefense.gridRows,
+            cols: Constants.TowerDefense.gridCols,
+            cellSize: CGSize(width: 39, height: 39),
+            origin: CGPoint(x: 0, y: 70)
+        )
+        grid.loadLevel(LevelDefinition.campaignLevel1)
+
+        XCTAssertEqual(grid.fixedPads.count, 9)
+        XCTAssertEqual(grid.buildableCellCount(), 9)
+
+        // Pad cells accept placement (both highGround and lowland)
+        XCTAssertTrue(grid.canPlaceTower(atRow: 4, col: 1))
+        XCTAssertTrue(grid.canPlaceTower(atRow: 2, col: 3))
+
+        // Non-pad ground cells reject placement
+        XCTAssertFalse(grid.canPlaceTower(atRow: 0, col: 0))
+        XCTAssertFalse(grid.canPlaceTower(atRow: 4, col: 2))
+        XCTAssertFalse(grid.canPlaceTower(atRow: 5, col: 5))
+
+        // Off-center world point near pad (4, 1) snaps magnetically to (4, 1)
+        let padCenter = grid.worldPosition(forRow: 4, col: 1)
+        let offCenterPoint = CGPoint(x: padCenter.x + grid.cellSize.width * 0.9,
+                                     y: padCenter.y - grid.cellSize.height * 0.4)
+        let snapped = grid.nearestAvailablePad(
+            to: offCenterPoint,
+            maxDistance: grid.cellSize.width * 1.8,
+            footprint: (rows: 1, cols: 1)
+        )
+        XCTAssertEqual(snapped?.row, 4)
+        XCTAssertEqual(snapped?.col, 1)
+
+        // Once occupied, pad is no longer returned by nearestAvailablePad and count drops
+        XCTAssertTrue(grid.placeTower(ObjectIdentifier(NSObject()), atRow: 4, col: 1))
+        XCTAssertEqual(grid.buildableCellCount(), 8)
+        let snappedAfterOccupied = grid.nearestAvailablePad(
+            to: padCenter,
+            maxDistance: grid.cellSize.width * 1.8,
+            footprint: (rows: 1, cols: 1)
+        )
+        XCTAssertNil(snappedAfterOccupied)
+    }
+
     // MARK: - Economy Tests
 
     func testEconomyManager() {
@@ -695,8 +739,8 @@ final class PVOGameTests: XCTestCase {
         let (scene, _) = makeScene()
         scene.startGame()
 
-        // Place an isolated S-300 — no anti-micro tower nearby
-        let sam = placeTower(.samLauncher, row: 0, col: 0, scene: scene)
+        // Place an isolated S-300 on a fixed pad — no anti-micro tower nearby
+        let sam = placeTower(.samLauncher, row: 1, col: 1, scene: scene)
         XCTAssertNotNil(sam)
 
         let target = scene.bestBombingTarget()
@@ -707,10 +751,9 @@ final class PVOGameTests: XCTestCase {
         let (scene, _) = makeScene()
         scene.startGame()
 
-        // Place S-300 and ZU adjacent (within ZU range of 120).
-        // SAM footprint is 1×2 so it spans cols 0-1; ZU sits in col 2.
-        let sam = placeTower(.samLauncher, row: 0, col: 0, scene: scene)
-        let zu = placeTower(.autocannon, row: 0, col: 2, scene: scene)
+        // Place S-300 at (1, 1) and ZU at (4, 1) highGround (range 144 pt, distance ~97.5 pt).
+        let sam = placeTower(.samLauncher, row: 1, col: 1, scene: scene)
+        let zu = placeTower(.autocannon, row: 4, col: 1, scene: scene)
         XCTAssertNotNil(sam)
         XCTAssertNotNil(zu)
 
@@ -722,9 +765,9 @@ final class PVOGameTests: XCTestCase {
         let (scene, _) = makeScene()
         scene.startGame()
 
-        // Place S-300 (spans cols 0-1) and ZU at col 2 — adjacent to SAM's right edge.
-        let sam = placeTower(.samLauncher, row: 0, col: 0, scene: scene)
-        let zu = placeTower(.autocannon, row: 0, col: 2, scene: scene)
+        // Place S-300 at (1, 1) and ZU at (4, 1) highGround.
+        let sam = placeTower(.samLauncher, row: 1, col: 1, scene: scene)
+        let zu = placeTower(.autocannon, row: 4, col: 1, scene: scene)
         XCTAssertNotNil(sam)
         XCTAssertNotNil(zu)
 
@@ -741,7 +784,7 @@ final class PVOGameTests: XCTestCase {
         scene.startGame()
 
         // Place only anti-micro towers
-        let zu = placeTower(.autocannon, row: 0, col: 0, scene: scene)
+        let zu = placeTower(.autocannon, row: 1, col: 1, scene: scene)
         XCTAssertNotNil(zu)
 
         let target = scene.bestBombingTarget()
