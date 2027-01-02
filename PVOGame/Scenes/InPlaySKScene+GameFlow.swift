@@ -252,7 +252,7 @@ extension InPlaySKScene {
         bg.zPosition = 0
         overlay.addChild(bg)
 
-        let cardPanel = makeTacticalPanel(size: CGSize(width: min(frame.width - 48, 320), height: 288), cornerRadius: 16)
+        let cardPanel = makeTacticalPanel(size: CGSize(width: min(frame.width - 48, 320), height: 256), cornerRadius: 16)
         cardPanel.position = CGPoint(x: frame.midX, y: frame.midY)
         cardPanel.zPosition = 1
         overlay.addChild(cardPanel)
@@ -264,7 +264,7 @@ extension InPlaySKScene {
             kern: 1.2,
             withInkStroke: false
         )
-        title.position = CGPoint(x: frame.midX, y: frame.midY + 108)
+        title.position = CGPoint(x: frame.midX, y: frame.midY + 92)
         title.zPosition = 2
         overlay.addChild(title)
 
@@ -272,38 +272,9 @@ extension InPlaySKScene {
         subtitle.text = "AIR DEFENSE COMMAND"
         subtitle.fontSize = 11
         subtitle.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.86, alpha: 1.0)
-        subtitle.position = CGPoint(x: frame.midX, y: frame.midY + 64)
+        subtitle.position = CGPoint(x: frame.midX, y: frame.midY + 44)
         subtitle.zPosition = 2
         overlay.addChild(subtitle)
-
-        // Stars counter (dedicated cel-shaded star sprite + count)
-        let stars = CampaignManager.shared.totalStars()
-        if stars > 0 {
-            let starsRow = SKNode()
-            starsRow.position = CGPoint(x: frame.midX, y: frame.midY + 34)
-            starsRow.zPosition = 2
-
-            let starSize: CGFloat = 17
-            let starPad: CGFloat = max(2.0, starSize * 0.12)
-            let starSprite = SKSpriteNode(
-                texture: Self.renderStarIcon(filled: true, size: starSize, inSocket: false),
-                size: CGSize(width: starSize + starPad * 2, height: starSize + starPad * 2)
-            )
-            let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-            starsLabel.text = "\(stars) EARNED"
-            starsLabel.fontSize = 12
-            starsLabel.fontColor = Constants.UIPalette.accentGold
-            starsLabel.horizontalAlignmentMode = .left
-            starsLabel.verticalAlignmentMode = .center
-
-            let gap: CGFloat = 5
-            let rowWidth = starSize + gap + starsLabel.frame.width
-            starSprite.position = CGPoint(x: -rowWidth / 2 + starSize / 2, y: 0)
-            starsLabel.position = CGPoint(x: -rowWidth / 2 + starSize + gap, y: 0)
-            starsRow.addChild(starSprite)
-            starsRow.addChild(starsLabel)
-            overlay.addChild(starsRow)
-        }
 
         // Campaign button (Primary CTA)
         let campaignPair = makeTacticalButton(
@@ -314,7 +285,7 @@ extension InPlaySKScene {
             fontSize: 16,
             cornerRadius: 10
         )
-        campaignPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 22)
+        campaignPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 8)
         campaignPair.button.zPosition = 3
         overlay.addChild(campaignPair.button)
 
@@ -327,7 +298,7 @@ extension InPlaySKScene {
             fontSize: 15,
             cornerRadius: 10
         )
-        endlessPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 84)
+        endlessPair.button.position = CGPoint(x: frame.midX, y: frame.midY - 68)
         endlessPair.button.zPosition = 3
         overlay.addChild(endlessPair.button)
 
