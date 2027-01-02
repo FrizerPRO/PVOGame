@@ -108,6 +108,12 @@ class InPlaySKScene: SKScene {
     var debugKillLogLines: [String] = []
     var endOverlayInputUnlockTime: TimeInterval = 0
 
+    // Tactile press tracking for SpriteKit buttons
+    weak var pressedTacticalButton: SKSpriteNode?
+    var pressedTacticalButtonIsInside = false
+    let tacticalButtonHaptic = UIImpactFeedbackGenerator(style: .light)
+    let snapSelectionHaptic = UISelectionFeedbackGenerator()
+
     // Tower palette
     let towerPalette = TowerPaletteManager()
 

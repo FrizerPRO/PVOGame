@@ -22,7 +22,7 @@ class TowerEntity: GKEntity {
     private(set) var muzzleNode: SKSpriteNode?
 
     // Soft radial shadow texture (feathered to 0 alpha at edges so there is no hard circle)
-    private static let softShadowTexture: SKTexture = {
+    static let softShadowTexture: SKTexture = {
         let size = CGSize(width: 64, height: 64)
         let renderer = UIGraphicsImageRenderer(size: size)
         let image = renderer.image { ctx in
@@ -219,29 +219,23 @@ class TowerEntity: GKEntity {
             onHighGround = false
         }
 
-        let circle: SKShapeNode
+        let rangePath: CGPath
         if let gameScene = scene as? InPlaySKScene,
-           let gridMap = gameScene.gridMap,
-           !onHighGround {
-            let occludedPath = gridMap.rangePathWithOcclusion(radius: range, towerWorldPos: towerWorldPos, towerOnHighGround: false)
-            circle = SKShapeNode(path: occludedPath)
+           let gridMap = gameScene.gridMap {
+            let radii = gridMap.occlusionRadii(from: towerWorldPos, radius: range, towerOnHighGround: onHighGround, sampleCount: 72)
+            rangePath = GridMap.pathFromRadii(radii)
         } else {
-            circle = SKShapeNode(circleOfRadius: range)
+            rangePath = GridMap.pathFromRadii([CGFloat](repeating: range, count: 72))
         }
 
-        let strokeTint: UIColor = onHighGround ? Constants.UIPalette.accentGold : Constants.UIPalette.textPrimary
-        let fillTint: UIColor = onHighGround ? Constants.UIPalette.accentGold : Constants.UIPalette.accentPrimaryBright
-        circle.strokeColor = strokeTint.withAlphaComponent(0.82)
-        circle.fillColor = fillTint.withAlphaComponent(0.11)
-        circle.lineWidth = 2.0
-        circle.zPosition = 22
+        let circle = TowerPlacementManager.makeRangeOverlayNode(
+            path: rangePath,
+            radius: range,
+            onHighGround: onHighGround,
+            isSelectedState: true
+        )
         // Add to scene at tower world position — not as child of spriteNode, so it won't rotate
         circle.position = towerWorldPos
-        let pattern: [CGFloat] = [6, 4]
-        if let originalPath = circle.path {
-            let dashed = originalPath.copy(dashingWithPhase: 0, lengths: pattern)
-            circle.path = dashed
-        }
         scene.addChild(circle)
         rangeIndicator = circle
     }

@@ -366,7 +366,7 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop, size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop.withAlphaComponent(0.56), size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
         bg.zPosition = 0
         overlay.addChild(bg)
@@ -381,11 +381,14 @@ extension InPlaySKScene {
         var yPos = frame.midY + 186
 
         // Title
-        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-        title.text = "DEFENSE BREACHED"
-        title.fontSize = 24
-        title.fontColor = Constants.UIPalette.dangerBright
-        title.position = CGPoint(x: frame.midX, y: yPos)
+        let title = Self.makeCelShadedTitleSprite(
+            "DEFENSE BREACHED",
+            fontSize: 21,
+            color: Constants.UIPalette.dangerBright,
+            kern: 1.0,
+            withInkStroke: false
+        )
+        title.position = CGPoint(x: frame.midX, y: frame.midY + panelHeight / 2 - 36)
         title.zPosition = 2
         overlay.addChild(title)
         yPos -= 38
@@ -413,7 +416,7 @@ extension InPlaySKScene {
             let timelineLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             timelineLabel.text = "WAVE TIMELINE"
             timelineLabel.fontSize = 11
-            timelineLabel.fontColor = Constants.UIPalette.textSecondary
+            timelineLabel.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.88, alpha: 1.0)
             timelineLabel.position = CGPoint(x: frame.midX, y: yPos)
             timelineLabel.zPosition = 2
             overlay.addChild(timelineLabel)
@@ -434,7 +437,8 @@ extension InPlaySKScene {
                 }
                 let dot = SKShapeNode(rectOf: CGSize(width: dotSize, height: dotSize), cornerRadius: 3)
                 dot.fillColor = color
-                dot.strokeColor = .clear
+                dot.strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.55)
+                dot.lineWidth = 1.0
                 dot.position = CGPoint(x: startX + CGFloat(i) * (dotSize + spacing) + dotSize / 2, y: yPos)
                 dot.zPosition = 2
                 overlay.addChild(dot)
@@ -443,7 +447,7 @@ extension InPlaySKScene {
                 let numLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
                 numLabel.text = "\(result.wave)"
                 numLabel.fontSize = 9
-                numLabel.fontColor = Constants.UIPalette.textSecondary
+                numLabel.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.88, alpha: 1.0)
                 numLabel.position = CGPoint(x: dot.position.x, y: yPos - 18)
                 numLabel.zPosition = 2
                 overlay.addChild(numLabel)
@@ -456,7 +460,7 @@ extension InPlaySKScene {
             let leakedTitle = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             leakedTitle.text = "BREACHED THREATS"
             leakedTitle.fontSize = 11
-            leakedTitle.fontColor = Constants.UIPalette.textSecondary
+            leakedTitle.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.88, alpha: 1.0)
             leakedTitle.position = CGPoint(x: frame.midX, y: yPos)
             leakedTitle.zPosition = 2
             overlay.addChild(leakedTitle)
@@ -475,20 +479,29 @@ extension InPlaySKScene {
             }
         }
 
-        // Contextual tip in a clean centered card
-        let tipCardSize = CGSize(width: panelWidth - 36, height: 42)
+        // Contextual tip in a clean centered card (inset cleanly inside inner armor rails)
+        let tipCardSize = CGSize(width: panelWidth - 64, height: 44)
         let tipCard = SKShapeNode(rectOf: tipCardSize, cornerRadius: 8)
-        tipCard.fillColor = Constants.UIPalette.surfaceElevated
-        tipCard.strokeColor = Constants.UIPalette.borderSubtle
+        tipCard.fillColor = Constants.UIPalette.shaded(Constants.UIPalette.surfacePanel, factor: 0.72, alpha: 0.92)
+        tipCard.strokeColor = Constants.UIPalette.textPrimary.withAlphaComponent(0.20)
         tipCard.lineWidth = 1.0
         tipCard.position = CGPoint(x: frame.midX, y: frame.midY - 70)
         tipCard.zPosition = 2
         overlay.addChild(tipCard)
 
-        let tipLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
-        tipLabel.text = generateContextualTip()
-        tipLabel.fontSize = 11
-        tipLabel.fontColor = Constants.UIPalette.textPrimary
+        let tipStyle = NSMutableParagraphStyle()
+        tipStyle.alignment = .center
+        tipStyle.lineBreakMode = .byWordWrapping
+        let tipFont = UIFont(name: Constants.UIPalette.fontRegular, size: 11) ?? .systemFont(ofSize: 11, weight: .semibold)
+        let tipLabel = SKLabelNode()
+        tipLabel.attributedText = NSAttributedString(
+            string: generateContextualTip(),
+            attributes: [
+                .font: tipFont,
+                .foregroundColor: Constants.UIPalette.textPrimary,
+                .paragraphStyle: tipStyle,
+            ]
+        )
         tipLabel.numberOfLines = 2
         tipLabel.preferredMaxLayoutWidth = tipCardSize.width - 20
         tipLabel.horizontalAlignmentMode = .center

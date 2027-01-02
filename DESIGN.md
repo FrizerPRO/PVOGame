@@ -13,6 +13,8 @@ colors:
   surface:
     primary: "#161B17"
     elevated: "#222A23"
+    panel: "#364738"
+    control: "#485A4A"
     disabled: "#1C201D"
     backdrop: "#0E120F"
   border:
@@ -42,7 +44,7 @@ colors:
 ```yaml
 typography:
   fonts:
-    display: "DINAlternate-Bold"    # titles, buttons, and numeric counters
+    display: "AvenirNext-Bold"      # titles, buttons, and HUD counters
     body: "AvenirNext-DemiBold"     # subtitles, tips, and secondary labels
   scale:
     display: "22-34 pt"             # screen, modal, and banner titles

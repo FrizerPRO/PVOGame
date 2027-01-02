@@ -22,6 +22,7 @@ enum ExplosionTier {
 enum InvalidPlacementReason {
     case insufficientFunds(needed: Int, have: Int)
     case invalidCell
+    case notOnPad
     case offGrid
 }
 
@@ -515,37 +516,88 @@ extension InPlaySKScene {
 
     func showInvalidPlacementFeedback(reason: InvalidPlacementReason, at position: CGPoint) {
         let text: String
+        let showCoinIcon: Bool
         switch reason {
         case .insufficientFunds(let needed, let have):
-            let missing = max(0, needed - have)
-            text = "NEED +\(missing) DP"
+            let missing = max(1, needed - have)
+            text = "NEED \(missing) MORE"
+            showCoinIcon = true
         case .invalidCell:
-            text = "OCCUPIED"
+            text = "PAD OCCUPIED"
+            showCoinIcon = false
+        case .notOnPad:
+            text = "PLACE ON PAD"
+            showCoinIcon = false
         case .offGrid:
-            text = "OUT OF BOUNDS"
+            text = "OUTSIDE MAP"
+            showCoinIcon = false
         }
 
-        let label = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
+        let label = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
         label.text = text
-        label.fontSize = 12
-        label.fontColor = UIColor(red: 1.0, green: 0.3, blue: 0.3, alpha: 1.0)
-        label.position = CGPoint(x: position.x, y: position.y + 24)
-        label.zPosition = 120
-        label.setScale(0.8)
-        label.alpha = 0
-        addChild(label)
+        label.fontSize = 11
+        label.fontColor = Constants.UIPalette.textPrimary
+        label.verticalAlignmentMode = .center
+        label.horizontalAlignmentMode = showCoinIcon ? .left : .center
+        label.zPosition = 2
 
-        label.run(SKAction.sequence([
+        let coinSize: CGFloat = 13
+        let coinGap: CGFloat = 5
+        let contentWidth = label.frame.width + (showCoinIcon ? (coinSize + coinGap) : 0)
+        let pillWidth = contentWidth + 20
+        let pillHeight: CGFloat = 24
+
+        let container = SKNode()
+        let clampedX = min(max(position.x, pillWidth / 2 + 12), frame.width - pillWidth / 2 - 12)
+        let maxY = frame.height - safeTop - 92
+        let minY = safeBottom + 96
+        let clampedY = min(max(position.y + 30, minY), maxY)
+        container.position = CGPoint(x: clampedX, y: clampedY)
+        container.zPosition = 120
+
+        let shadow = SKShapeNode(rectOf: CGSize(width: pillWidth, height: pillHeight), cornerRadius: pillHeight / 2)
+        shadow.fillColor = Constants.UIPalette.backdrop.withAlphaComponent(0.50)
+        shadow.strokeColor = .clear
+        shadow.position = CGPoint(x: 0, y: -2)
+        shadow.zPosition = 0
+        container.addChild(shadow)
+
+        let pill = SKShapeNode(rectOf: CGSize(width: pillWidth, height: pillHeight), cornerRadius: pillHeight / 2)
+        pill.fillColor = Constants.UIPalette.dangerSurface.withAlphaComponent(0.96)
+        pill.strokeColor = Constants.UIPalette.dangerBright
+        pill.lineWidth = 1.5
+        pill.zPosition = 1
+        container.addChild(pill)
+
+        if showCoinIcon {
+            let coin = SKSpriteNode(
+                texture: Self.renderHudIcon("dp", size: coinSize),
+                size: CGSize(width: coinSize, height: coinSize)
+            )
+            coin.position = CGPoint(x: -contentWidth / 2 + coinSize / 2, y: 0)
+            coin.zPosition = 2
+            container.addChild(coin)
+            label.position = CGPoint(x: -contentWidth / 2 + coinSize + coinGap, y: 0)
+        } else {
+            label.position = .zero
+        }
+        container.addChild(label)
+
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        container.setScale(reduceMotion ? 1.0 : 0.86)
+        container.alpha = 0
+        addChild(container)
+
+        container.run(SKAction.sequence([
             SKAction.group([
-                SKAction.fadeIn(withDuration: 0.1),
-                SKAction.scale(to: 1.2, duration: 0.1),
-                SKAction.moveBy(x: 0, y: 6, duration: 0.1)
+                SKAction.fadeIn(withDuration: 0.10),
+                SKAction.scale(to: 1.0, duration: 0.10),
+                SKAction.moveBy(x: 0, y: reduceMotion ? 0 : 5, duration: 0.10)
             ]),
-            SKAction.scale(to: 1.0, duration: 0.1),
-            SKAction.wait(forDuration: 0.5),
+            SKAction.wait(forDuration: 0.90),
             SKAction.group([
                 SKAction.fadeOut(withDuration: 0.25),
-                SKAction.moveBy(x: 0, y: 12, duration: 0.25)
+                SKAction.moveBy(x: 0, y: reduceMotion ? 0 : 10, duration: 0.25)
             ]),
             SKAction.removeFromParent()
         ]))
@@ -553,13 +605,21 @@ extension InPlaySKScene {
 
     func shakeAndFadeOutPreview(sprite: SKSpriteNode?, range: SKShapeNode?) {
         range?.removeAllActions()
+        range?.run(SKAction.sequence([
+            SKAction.fadeOut(withDuration: 0.15),
+            SKAction.removeFromParent()
+        ]))
 
-        guard let sprite else {
-            range?.removeFromParent()
-            return
-        }
+        guard let sprite else { return }
 
         sprite.removeAllActions()
+        if UIAccessibility.isReduceMotionEnabled {
+            sprite.run(SKAction.sequence([
+                SKAction.fadeOut(withDuration: 0.15),
+                SKAction.removeFromParent()
+            ]))
+            return
+        }
         sprite.run(SKAction.sequence([
             SKAction.moveBy(x: -4, y: 0, duration: 0.03),
             SKAction.moveBy(x: 8, y: 0, duration: 0.04),

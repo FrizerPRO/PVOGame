@@ -205,7 +205,49 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: Constants.UIPalette.surfacePrimary.withAlphaComponent(1.0), size: frame.size)
+        // Illustrated edge-to-edge battlefield backdrop behind the sunlit steel menu card
+        let baseBg = SKSpriteNode(
+            color: Constants.UIPalette.shaded(Constants.UIPalette.actionNeutral, factor: 0.78, alpha: 1.0),
+            size: frame.size
+        )
+        baseBg.position = CGPoint(x: frame.midX, y: frame.midY)
+        baseBg.zPosition = -2
+        overlay.addChild(baseBg)
+
+        if UIImage(named: "level1_map") != nil {
+            let mapTex = SKTexture(imageNamed: "level1_map")
+            let aspect = mapTex.size().height / max(mapTex.size().width, 1)
+            let mapHeight = frame.width * aspect
+            let mapSprite = SKSpriteNode(texture: mapTex, size: CGSize(width: frame.width, height: mapHeight))
+            mapSprite.position = CGPoint(x: frame.midX, y: frame.midY)
+            mapSprite.zPosition = -1
+            overlay.addChild(mapSprite)
+
+            let mapTop = frame.midY + mapHeight / 2
+            let mapBottom = frame.midY - mapHeight / 2
+            if UIImage(named: "level1_top_forest") != nil {
+                let topTex = SKTexture(imageNamed: "level1_top_forest")
+                let topAspect = topTex.size().height / max(topTex.size().width, 1)
+                let topHeight = max(frame.height - mapTop + 8, frame.width * topAspect)
+                let topSprite = SKSpriteNode(texture: topTex, size: CGSize(width: frame.width, height: topHeight))
+                topSprite.anchorPoint = CGPoint(x: 0.5, y: 0.0)
+                topSprite.position = CGPoint(x: frame.midX, y: mapTop - 4)
+                topSprite.zPosition = -0.8
+                overlay.addChild(topSprite)
+            }
+            if UIImage(named: "level1_bottom_hq") != nil {
+                let botTex = SKTexture(imageNamed: "level1_bottom_hq")
+                let botAspect = botTex.size().height / max(botTex.size().width, 1)
+                let botHeight = max(mapBottom + 8, frame.width * botAspect)
+                let botSprite = SKSpriteNode(texture: botTex, size: CGSize(width: frame.width, height: botHeight))
+                botSprite.anchorPoint = CGPoint(x: 0.5, y: 1.0)
+                botSprite.position = CGPoint(x: frame.midX, y: mapBottom + 4)
+                botSprite.zPosition = -0.8
+                overlay.addChild(botSprite)
+            }
+        }
+
+        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop.withAlphaComponent(0.32), size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
         bg.zPosition = 0
         overlay.addChild(bg)
@@ -215,32 +257,52 @@ extension InPlaySKScene {
         cardPanel.zPosition = 1
         overlay.addChild(cardPanel)
 
-        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-        title.text = "PVO DEFENSE"
-        title.fontSize = 26
-        title.fontColor = Constants.UIPalette.textPrimary
-        title.position = CGPoint(x: frame.midX, y: frame.midY + 90)
+        let title = Self.makeCelShadedTitleSprite(
+            "PVO DEFENSE",
+            fontSize: 24,
+            color: Constants.UIPalette.textPrimary,
+            kern: 1.2,
+            withInkStroke: false
+        )
+        title.position = CGPoint(x: frame.midX, y: frame.midY + 108)
         title.zPosition = 2
         overlay.addChild(title)
 
         let subtitle = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
         subtitle.text = "AIR DEFENSE COMMAND"
         subtitle.fontSize = 11
-        subtitle.fontColor = Constants.UIPalette.textSecondary
+        subtitle.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.86, alpha: 1.0)
         subtitle.position = CGPoint(x: frame.midX, y: frame.midY + 64)
         subtitle.zPosition = 2
         overlay.addChild(subtitle)
 
-        // Stars counter
+        // Stars counter (dedicated cel-shaded star sprite + count)
         let stars = CampaignManager.shared.totalStars()
         if stars > 0 {
+            let starsRow = SKNode()
+            starsRow.position = CGPoint(x: frame.midX, y: frame.midY + 34)
+            starsRow.zPosition = 2
+
+            let starSize: CGFloat = 17
+            let starPad: CGFloat = max(2.0, starSize * 0.12)
+            let starSprite = SKSpriteNode(
+                texture: Self.renderStarIcon(filled: true, size: starSize, inSocket: false),
+                size: CGSize(width: starSize + starPad * 2, height: starSize + starPad * 2)
+            )
             let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-            starsLabel.text = "\(stars) \u{2605} EARNED"
+            starsLabel.text = "\(stars) EARNED"
             starsLabel.fontSize = 12
             starsLabel.fontColor = Constants.UIPalette.accentGold
-            starsLabel.position = CGPoint(x: frame.midX, y: frame.midY + 34)
-            starsLabel.zPosition = 2
-            overlay.addChild(starsLabel)
+            starsLabel.horizontalAlignmentMode = .left
+            starsLabel.verticalAlignmentMode = .center
+
+            let gap: CGFloat = 5
+            let rowWidth = starSize + gap + starsLabel.frame.width
+            starSprite.position = CGPoint(x: -rowWidth / 2 + starSize / 2, y: 0)
+            starsLabel.position = CGPoint(x: -rowWidth / 2 + starSize + gap, y: 0)
+            starsRow.addChild(starSprite)
+            starsRow.addChild(starsLabel)
+            overlay.addChild(starsRow)
         }
 
         // Campaign button (Primary CTA)
@@ -256,7 +318,7 @@ extension InPlaySKScene {
         campaignPair.button.zPosition = 3
         overlay.addChild(campaignPair.button)
 
-        // Endless button (Secondary CTA)
+        // Endless button (Secondary olive-slate CTA)
         let endlessPair = makeTacticalButton(
             title: "ENDLESS MODE",
             role: .secondary,
@@ -308,7 +370,10 @@ extension InPlaySKScene {
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: Constants.UIPalette.surfacePrimary.withAlphaComponent(1.0), size: frame.size)
+        let bg = SKSpriteNode(
+            color: Constants.UIPalette.shaded(Constants.UIPalette.surfacePanel, factor: 0.82, alpha: 1.0),
+            size: frame.size
+        )
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
         bg.zPosition = 0
         overlay.addChild(bg)
@@ -363,9 +428,13 @@ extension InPlaySKScene {
             content.addChild(card)
 
             let cardBg = SKShapeNode(rectOf: cardSize, cornerRadius: 9)
-            cardBg.fillColor = unlocked ? Constants.UIPalette.surfaceElevated : Constants.UIPalette.surfaceDisabled
-            cardBg.strokeColor = unlocked ? Constants.UIPalette.borderSubtle : Constants.UIPalette.borderSubtle.withAlphaComponent(0.4)
-            cardBg.lineWidth = 1.2
+            cardBg.fillColor = unlocked
+                ? Constants.UIPalette.surfaceControl
+                : Constants.UIPalette.shaded(Constants.UIPalette.surfacePanel, factor: 0.68, alpha: 0.85)
+            cardBg.strokeColor = unlocked
+                ? Constants.UIPalette.borderInk.withAlphaComponent(0.75)
+                : Constants.UIPalette.borderInk.withAlphaComponent(0.32)
+            cardBg.lineWidth = 1.3
             cardBg.zPosition = 0
             cardBg.name = card.name
             card.addChild(cardBg)
@@ -374,8 +443,10 @@ extension InPlaySKScene {
             let numLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             numLabel.text = "\(i + 1)."
             numLabel.fontSize = 14
-            numLabel.fontColor = unlocked ? Constants.UIPalette.accentPrimaryBright : Constants.UIPalette.textSecondary
-            numLabel.position = CGPoint(x: -card.size.width / 2 + 16, y: 7)
+            numLabel.fontColor = unlocked
+                ? Constants.UIPalette.accentPrimaryBright
+                : Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.72, alpha: 1.0)
+            numLabel.position = CGPoint(x: -card.size.width / 2 + 16, y: unlocked ? 7 : 0)
             numLabel.horizontalAlignmentMode = .left
             numLabel.verticalAlignmentMode = .center
             numLabel.zPosition = 2
@@ -386,8 +457,10 @@ extension InPlaySKScene {
             let nameLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             nameLabel.text = unlocked ? level.name : "LOCKED SECTOR"
             nameLabel.fontSize = 12
-            nameLabel.fontColor = unlocked ? Constants.UIPalette.textPrimary : Constants.UIPalette.textSecondary
-            nameLabel.position = CGPoint(x: -card.size.width / 2 + 54, y: 7)
+            nameLabel.fontColor = unlocked
+                ? Constants.UIPalette.textPrimary
+                : Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.72, alpha: 1.0)
+            nameLabel.position = CGPoint(x: -card.size.width / 2 + 54, y: unlocked ? 7 : 0)
             nameLabel.horizontalAlignmentMode = .left
             nameLabel.verticalAlignmentMode = .center
             nameLabel.zPosition = 2
@@ -398,7 +471,7 @@ extension InPlaySKScene {
             let subLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontRegular)
             subLabel.text = unlocked ? level.subtitle : ""
             subLabel.fontSize = 9
-            subLabel.fontColor = Constants.UIPalette.textSecondary
+            subLabel.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.88, alpha: 1.0)
             subLabel.position = CGPoint(x: -card.size.width / 2 + 54, y: -9)
             subLabel.horizontalAlignmentMode = .left
             subLabel.verticalAlignmentMode = .center
@@ -406,23 +479,23 @@ extension InPlaySKScene {
             subLabel.name = card.name
             card.addChild(subLabel)
 
-            // Stars
-            if completed {
-                let starsText = String(repeating: "\u{2605}", count: stars) + String(repeating: "\u{2606}", count: 3 - stars)
-                let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-                starsLabel.text = starsText
-                starsLabel.fontSize = 14
-                starsLabel.fontColor = Constants.UIPalette.accentGold
-                starsLabel.position = CGPoint(x: card.size.width / 2 - 36, y: 0)
-                starsLabel.verticalAlignmentMode = .center
-                starsLabel.zPosition = 2
-                starsLabel.name = card.name
-                card.addChild(starsLabel)
-            } else if !unlocked {
+            // Stars (3 dedicated star slots for every unlocked level so 0/3, 1/3, 2/3, 3/3 are explicit)
+            if unlocked {
+                let starRow = Self.makeStarRatingNode(
+                    earned: completed ? stars : 0,
+                    total: 3,
+                    starSize: 22,
+                    spacing: 5,
+                    name: card.name
+                )
+                starRow.position = CGPoint(x: card.size.width / 2 - 52, y: 0)
+                starRow.zPosition = 2
+                card.addChild(starRow)
+            } else {
                 let lockLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
                 lockLabel.text = "LOCKED"
                 lockLabel.fontSize = 10
-                lockLabel.fontColor = Constants.UIPalette.textSecondary
+                lockLabel.fontColor = Constants.UIPalette.shaded(Constants.UIPalette.textPrimary, factor: 0.72, alpha: 1.0)
                 lockLabel.position = CGPoint(x: card.size.width / 2 - 36, y: 0)
                 lockLabel.verticalAlignmentMode = .center
                 lockLabel.zPosition = 2
@@ -433,7 +506,7 @@ extension InPlaySKScene {
 
         if levelSelectMaxScrollOffset > 0 {
             let track = SKSpriteNode(
-                color: Constants.UIPalette.borderSubtle.withAlphaComponent(0.35),
+                color: Constants.UIPalette.textPrimary.withAlphaComponent(0.18),
                 size: CGSize(width: 3, height: viewportHeight)
             )
             track.position = CGPoint(x: frame.width - 10, y: bottomY + viewportHeight / 2)
@@ -443,7 +516,7 @@ extension InPlaySKScene {
             let visibleRatio = min(1, viewportHeight / max(viewportHeight, contentHeight))
             let thumbHeight = max(28, viewportHeight * visibleRatio)
             let thumb = SKSpriteNode(
-                color: Constants.UIPalette.borderSubtle,
+                color: Constants.UIPalette.textPrimary.withAlphaComponent(0.48),
                 size: CGSize(width: 4, height: thumbHeight)
             )
             thumb.position = CGPoint(x: track.position.x, y: topY - thumbHeight / 2)
@@ -453,14 +526,14 @@ extension InPlaySKScene {
         }
 
         let footerDivider = SKSpriteNode(
-            color: Constants.UIPalette.borderSubtle,
+            color: Constants.UIPalette.textPrimary.withAlphaComponent(0.18),
             size: CGSize(width: frame.width - 40, height: 1)
         )
         footerDivider.position = CGPoint(x: frame.midX, y: bottomY - 4)
         footerDivider.zPosition = 3
         overlay.addChild(footerDivider)
 
-        // Back button (Secondary CTA)
+        // Back button (Secondary olive-slate CTA)
         let backPair = makeTacticalButton(
             title: "BACK",
             role: .secondary,
@@ -508,6 +581,7 @@ extension InPlaySKScene {
     }
 
     func startGame() {
+        releasePressedTacticalButton()
         enumerateChildNodes(withName: "//mainMenuOverlay") { node, _ in
             node.removeFromParent()
         }
@@ -611,6 +685,7 @@ extension InPlaySKScene {
     }
 
     func stopGame() {
+        releasePressedTacticalButton()
         currentPhase = .mainMenu
         endOverlayInputUnlockTime = 0
         cancelDrag()
@@ -756,14 +831,13 @@ extension InPlaySKScene {
             CampaignManager.shared.completeLevel(levelId, remainingHP: lives, maxHP: Constants.TowerDefense.hqLives)
         }
         let stars = CampaignManager.shared.stars(for: selectedCampaignLevelId ?? "")
-        let starsText = String(repeating: "\u{2605}", count: stars) + String(repeating: "\u{2606}", count: 3 - stars)
 
         let overlay = SKNode()
         overlay.name = "victoryOverlay"
         overlay.zPosition = 100
         addChild(overlay)
 
-        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop, size: frame.size)
+        let bg = SKSpriteNode(color: Constants.UIPalette.backdrop.withAlphaComponent(0.56), size: frame.size)
         bg.position = CGPoint(x: frame.midX, y: frame.midY)
         bg.zPosition = 0
         overlay.addChild(bg)
@@ -784,21 +858,21 @@ extension InPlaySKScene {
 
         let topAnchor = frame.midY + panelHeight / 2
 
-        let title = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-        title.text = "VICTORY"
-        title.fontSize = 32
-        title.fontColor = Constants.UIPalette.accentPrimaryBright
-        title.position = CGPoint(x: frame.midX, y: topAnchor - 54)
+        let title = Self.makeCelShadedTitleSprite(
+            "VICTORY",
+            fontSize: 28,
+            color: Constants.UIPalette.accentPrimaryBright,
+            kern: 1.4,
+            withInkStroke: false
+        )
+        title.position = CGPoint(x: frame.midX, y: topAnchor - 38)
         title.zPosition = 2
         overlay.addChild(title)
 
-        let starsLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
-        starsLabel.text = starsText
-        starsLabel.fontSize = 34
-        starsLabel.fontColor = Constants.UIPalette.accentGold
-        starsLabel.position = CGPoint(x: frame.midX, y: topAnchor - 102)
-        starsLabel.zPosition = 2
-        overlay.addChild(starsLabel)
+        let starsNode = Self.makeStarRatingNode(earned: stars, total: 3, starSize: 44, spacing: 12)
+        starsNode.position = CGPoint(x: frame.midX, y: topAnchor - 100)
+        starsNode.zPosition = 2
+        overlay.addChild(starsNode)
 
         let stats = [
             "SCORE: \(score)",

@@ -18,10 +18,15 @@ class TowerPaletteManager {
     private var slotNodes: [SKSpriteNode] = []
     private var slotBorders: [SKShapeNode] = []
     private var cardNodes: [SKNode] = []
+    private var cardContentNodes: [SKNode] = []
     private var cooldownOverlays: [SKSpriteNode] = []
+    private var cooldownEdgeLines: [SKSpriteNode] = []
+    private var cooldownLabels: [SKLabelNode] = []
     private var costLabels: [SKLabelNode] = []
     private weak var container: SKNode?
     private var slotSize: CGFloat = 60
+    private let slotHeight: CGFloat = 64
+    private var dockCenterY: CGFloat = 44
     private var currentResources: Int = Int.max
 
     var selectedTowerType: TowerType? {
@@ -52,11 +57,11 @@ class TowerPaletteManager {
         let horizontalPadding: CGFloat = 24
         let maxSlotWidth = (scene.frame.width - horizontalPadding - spacing * CGFloat(count - 1)) / CGFloat(count)
         slotSize = min(64, max(38, maxSlotWidth))
-        let slotHeight: CGFloat = 64
 
         let totalWidth = CGFloat(count) * slotSize + CGFloat(count - 1) * spacing
         let startX = (scene.frame.width - totalWidth) / 2 + slotSize / 2
         let yPos: CGFloat = safeBottom + 44
+        dockCenterY = yPos
 
         // Sunlit warm-steel tactical dock matching the HQ hangar roofs
         let dockSize = CGSize(width: min(scene.frame.width - 16, totalWidth + 24), height: slotHeight + 16)
@@ -78,36 +83,48 @@ class TowerPaletteManager {
         slotNodes.removeAll()
         slotBorders.removeAll()
         cardNodes.removeAll()
+        cardContentNodes.removeAll()
         cooldownOverlays.removeAll()
+        cooldownEdgeLines.removeAll()
+        cooldownLabels.removeAll()
         costLabels.removeAll()
 
         let texCache = AnimationTextureCache.shared
 
         for (i, type) in slots.enumerated() {
             let x = startX + CGFloat(i) * (slotSize + spacing)
-            let bg = SKSpriteNode(
+            let slotAnchor = SKSpriteNode(
                 color: .clear,
-                size: CGSize(width: slotSize, height: slotHeight)
+                size: CGSize(width: max(slotSize, 44), height: slotHeight)
             )
-            bg.position = CGPoint(x: x, y: yPos)
-            bg.name = "paletteSlot_\(i)"
-            node.addChild(bg)
-            slotNodes.append(bg)
+            slotAnchor.position = CGPoint(x: x, y: yPos)
+            slotAnchor.name = "paletteSlot_\(i)"
+            node.addChild(slotAnchor)
+            slotNodes.append(slotAnchor)
+
+            // Whole elevated card node (border + content + masked cooldown curtain lift together)
+            let card = SKNode()
+            card.zPosition = 2
+            card.name = "paletteCard_\(i)"
+            slotAnchor.addChild(card)
+            cardNodes.append(card)
 
             let cardBg = SKShapeNode(rectOf: CGSize(width: slotSize, height: slotHeight), cornerRadius: 9)
-            cardBg.fillColor = Constants.UIPalette.shaded(Constants.UIPalette.actionNeutral, factor: 0.44, alpha: 0.96)
+            cardBg.fillColor = Constants.UIPalette.shaded(Constants.UIPalette.surfacePanel, factor: 0.90, alpha: 0.96)
             cardBg.strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.75)
             cardBg.lineWidth = 1.5
             cardBg.zPosition = 0
             cardBg.name = "paletteCard_\(i)"
-            bg.addChild(cardBg)
+            card.addChild(cardBg)
             slotBorders.append(cardBg)
 
-            let card = SKNode()
-            card.zPosition = 2
-            card.name = "paletteCard_\(i)"
+            let cardContent = SKNode()
+            cardContent.zPosition = 2
+            cardContent.name = "paletteCard_\(i)"
+            card.addChild(cardContent)
+            cardContentNodes.append(cardContent)
 
-            let iconBox = min(slotSize - 34, 24)
+            let iconBox = min(slotSize - 30, 28)
             let iconContainer = SKNode()
             iconContainer.position = CGPoint(x: 0, y: -1)
             iconContainer.name = "paletteCard_\(i)"
@@ -134,7 +151,7 @@ class TowerPaletteManager {
                 fallback.name = "paletteCard_\(i)"
                 iconContainer.addChild(fallback)
             }
-            card.addChild(iconContainer)
+            cardContent.addChild(iconContainer)
 
             let nameLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
             nameLabel.text = type.displayName
@@ -144,7 +161,7 @@ class TowerPaletteManager {
             nameLabel.verticalAlignmentMode = .center
             nameLabel.zPosition = 3
             nameLabel.name = "paletteCard_\(i)"
-            card.addChild(nameLabel)
+            cardContent.addChild(nameLabel)
 
             // Shared currency coin icon + cost value aligned below the tower sprite
             let coinSize: CGFloat = slotSize < 44 ? 9 : 11
@@ -174,24 +191,51 @@ class TowerPaletteManager {
             costLabel.position = CGPoint(x: -rowWidth / 2 + coinSize + gap, y: 0)
             costRow.addChild(coinSprite)
             costRow.addChild(costLabel)
-            card.addChild(costRow)
+            cardContent.addChild(costRow)
             costLabels.append(costLabel)
 
-            // Dark curtain shrinking downward as cooldown finishes (PvZ-style)
+            // Rounded-masked cooldown curtain shrinking downward as cooldown finishes
+            let innerW = slotSize - 2
+            let innerH = slotHeight - 2
+            let cropNode = SKCropNode()
+            let maskShape = SKShapeNode(rectOf: CGSize(width: innerW, height: innerH), cornerRadius: 8)
+            maskShape.fillColor = .white
+            maskShape.strokeColor = .clear
+            cropNode.maskNode = maskShape
+            cropNode.zPosition = 5
+            card.addChild(cropNode)
+
             let overlay = SKSpriteNode(
-                color: UIColor.black.withAlphaComponent(0.68),
-                size: CGSize(width: slotSize - 2, height: slotHeight - 2)
+                color: Constants.UIPalette.backdrop.withAlphaComponent(0.62),
+                size: CGSize(width: innerW, height: innerH)
             )
             overlay.anchorPoint = CGPoint(x: 0.5, y: 0.0)
-            overlay.position = CGPoint(x: 0, y: -(slotHeight - 2) / 2)
+            overlay.position = CGPoint(x: 0, y: -innerH / 2)
             overlay.yScale = 0
-            overlay.zPosition = 5
             overlay.isHidden = true
-            bg.addChild(overlay)
+            cropNode.addChild(overlay)
             cooldownOverlays.append(overlay)
 
-            bg.addChild(card)
-            cardNodes.append(card)
+            let edgeLine = SKSpriteNode(
+                color: Constants.UIPalette.actionAmber.withAlphaComponent(0.85),
+                size: CGSize(width: innerW, height: 1.5)
+            )
+            edgeLine.position = CGPoint(x: 0, y: -innerH / 2)
+            edgeLine.zPosition = 1
+            edgeLine.isHidden = true
+            cropNode.addChild(edgeLine)
+            cooldownEdgeLines.append(edgeLine)
+
+            let cdLabel = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+            cdLabel.fontSize = 12
+            cdLabel.fontColor = Constants.UIPalette.textPrimary
+            cdLabel.verticalAlignmentMode = .center
+            cdLabel.horizontalAlignmentMode = .center
+            cdLabel.position = CGPoint(x: 0, y: 0)
+            cdLabel.zPosition = 6
+            cdLabel.isHidden = true
+            card.addChild(cdLabel)
+            cooldownLabels.append(cdLabel)
         }
 
         updateAffordability(resources: currentResources)
@@ -203,7 +247,10 @@ class TowerPaletteManager {
             card.removeFromParent()
         }
         cardNodes.removeAll()
+        cardContentNodes.removeAll()
         cooldownOverlays.removeAll()
+        cooldownEdgeLines.removeAll()
+        cooldownLabels.removeAll()
         costLabels.removeAll()
         slotNodes.removeAll()
         slotBorders.removeAll()
@@ -219,8 +266,12 @@ class TowerPaletteManager {
 
     func update(deltaTime: TimeInterval) {
         for i in 0..<cooldownRemaining.count where cooldownRemaining[i] > 0 {
-            cooldownRemaining[i] = max(0, cooldownRemaining[i] - deltaTime)
+            let previous = cooldownRemaining[i]
+            cooldownRemaining[i] = max(0, previous - deltaTime)
             updateCooldownVisual(at: i)
+            if previous > 0 && cooldownRemaining[i] == 0 {
+                playReadyPulse(at: i)
+            }
         }
     }
 
@@ -242,26 +293,66 @@ class TowerPaletteManager {
     }
 
     private func updateCooldownVisual(at index: Int) {
-        guard index < cooldownOverlays.count, index < slots.count else { return }
+        guard index < cooldownOverlays.count,
+              index < cooldownEdgeLines.count,
+              index < cooldownLabels.count,
+              index < slots.count else { return }
         let remaining = cooldownRemaining[index]
         let total = slots[index].placementCooldown
         let overlay = cooldownOverlays[index]
+        let edgeLine = cooldownEdgeLines[index]
+        let cdLabel = cooldownLabels[index]
+        let innerH = slotHeight - 2
 
         if remaining > 0, total > 0 {
+            let ratio = CGFloat(min(1.0, remaining / total))
             overlay.isHidden = false
-            overlay.yScale = CGFloat(min(1.0, remaining / total))
+            overlay.yScale = ratio
+            edgeLine.isHidden = false
+            edgeLine.position.y = -innerH / 2 + innerH * ratio
+            cdLabel.isHidden = false
+            cdLabel.text = remaining >= 10 ? "\(Int(ceil(remaining)))s" : String(format: "%.1f", remaining)
         } else {
             overlay.yScale = 0
             overlay.isHidden = true
+            edgeLine.isHidden = true
+            cdLabel.isHidden = true
         }
         updateSlotAppearance(at: index)
     }
 
+    private func playReadyPulse(at index: Int) {
+        guard index < cardNodes.count, index < slotBorders.count else { return }
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        let card = cardNodes[index]
+        card.run(SKAction.sequence([
+            SKAction.scale(to: 1.07, duration: 0.09),
+            SKAction.scale(to: 1.0, duration: 0.12),
+        ]))
+        let border = slotBorders[index]
+        if selectedSlot != index {
+            border.strokeColor = Constants.UIPalette.borderActive
+            border.run(SKAction.sequence([
+                SKAction.wait(forDuration: 0.22),
+                SKAction.run { [weak self] in
+                    guard let self, self.selectedSlot != index, index < self.slotBorders.count else { return }
+                    self.slotBorders[index].strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.75)
+                }
+            ]))
+        }
+    }
+
     private func updateSlotAppearance(at index: Int) {
-        guard index < cardNodes.count, index < costLabels.count, index < slots.count else { return }
+        guard index < cardContentNodes.count, index < costLabels.count, index < slots.count else { return }
         let onCooldown = isOnCooldown(at: index)
         let affordable = currentResources >= slots[index].cost
-        cardNodes[index].alpha = (onCooldown || !affordable) ? 0.45 : 1.0
+        if onCooldown {
+            cardContentNodes[index].alpha = 0.72
+        } else if !affordable {
+            cardContentNodes[index].alpha = 0.48
+        } else {
+            cardContentNodes[index].alpha = 1.0
+        }
         costLabels[index].fontColor = affordable ? Constants.UIPalette.accentGold : Constants.UIPalette.textSecondary
     }
 
@@ -284,17 +375,28 @@ class TowerPaletteManager {
             return true
         }
 
+        if currentResources < slots[idx].cost {
+            shakeCard(at: idx)
+            return true
+        }
+
         if selectedSlot == idx {
             deselect()
         } else {
             deselect()
             selectedSlot = idx
             if idx < cardNodes.count {
-                cardNodes[idx].run(SKAction.moveTo(y: 5, duration: 0.1))
+                let targetY: CGFloat = UIAccessibility.isReduceMotionEnabled ? 0 : 6
+                let targetScale: CGFloat = UIAccessibility.isReduceMotionEnabled ? 1.0 : 1.04
+                let move = SKAction.moveTo(y: targetY, duration: 0.12)
+                move.timingMode = .easeOut
+                let scale = SKAction.scale(to: targetScale, duration: 0.12)
+                scale.timingMode = .easeOut
+                cardNodes[idx].run(SKAction.group([move, scale]), withKey: "selectLift")
             }
             if idx < slotBorders.count {
                 slotBorders[idx].strokeColor = Constants.UIPalette.borderActive
-                slotBorders[idx].lineWidth = 2.2
+                slotBorders[idx].lineWidth = 2.4
             }
         }
         return true
@@ -303,7 +405,11 @@ class TowerPaletteManager {
     func deselect() {
         if let prev = selectedSlot {
             if prev < cardNodes.count {
-                cardNodes[prev].run(SKAction.moveTo(y: 0, duration: 0.1))
+                let move = SKAction.moveTo(y: 0, duration: 0.10)
+                move.timingMode = .easeOut
+                let scale = SKAction.scale(to: 1.0, duration: 0.10)
+                scale.timingMode = .easeOut
+                cardNodes[prev].run(SKAction.group([move, scale]), withKey: "selectLift")
             }
             if prev < slotBorders.count {
                 slotBorders[prev].strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.75)
@@ -337,13 +443,39 @@ class TowerPaletteManager {
 
     func slotIndex(at scenePoint: CGPoint, in scene: SKScene) -> Int? {
         guard let container else { return nil }
+        let hitW = max(slotSize, 44)
+        let hitH = max(slotHeight, 44)
+        var bestIdx: Int?
+        var bestDist = CGFloat.greatestFiniteMagnitude
         for (i, slot) in slotNodes.enumerated() {
             let slotPos = container.convert(slot.position, to: scene)
-            let half = slotSize / 2
-            let rect = CGRect(x: slotPos.x - half, y: slotPos.y - half, width: slotSize, height: slotSize)
-            if rect.contains(scenePoint) { return i }
+            let rect = CGRect(x: slotPos.x - hitW / 2, y: slotPos.y - hitH / 2, width: hitW, height: hitH)
+            if rect.contains(scenePoint) {
+                let dist = abs(scenePoint.x - slotPos.x)
+                if dist < bestDist {
+                    bestDist = dist
+                    bestIdx = i
+                }
+            }
         }
-        return nil
+        return bestIdx
+    }
+
+    func cardCenter(at index: Int, in scene: SKScene) -> CGPoint? {
+        guard let container, index >= 0, index < slotNodes.count else { return nil }
+        return container.convert(slotNodes[index].position, to: scene)
+    }
+
+    func dockTopY(in scene: SKScene) -> CGFloat {
+        dockCenterY + (slotHeight + 16) / 2
+    }
+
+    func setCardPressed(at index: Int, pressed: Bool) {
+        guard index >= 0, index < cardNodes.count, selectedSlot != index else { return }
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        let scale = SKAction.scale(to: pressed ? 0.95 : 1.0, duration: 0.055)
+        scale.timingMode = .easeOut
+        cardNodes[index].run(scale, withKey: "cardPress")
     }
 
     func towerType(at index: Int) -> TowerType? {
@@ -352,17 +484,28 @@ class TowerPaletteManager {
     }
 
     func grayOutCard(at index: Int) {
-        guard index >= 0, index < cardNodes.count else { return }
-        cardNodes[index].alpha = 0.3
+        guard index >= 0, index < cardContentNodes.count else { return }
+        setCardPressed(at: index, pressed: false)
+        cardContentNodes[index].alpha = 0.28
+        if index < slotBorders.count {
+            slotBorders[index].strokeColor = Constants.UIPalette.borderSubtle
+            slotBorders[index].lineWidth = 1.5
+        }
     }
 
     func restoreCard(at index: Int) {
-        guard index >= 0, index < cardNodes.count else { return }
+        guard index >= 0, index < cardContentNodes.count else { return }
+        setCardPressed(at: index, pressed: false)
         updateSlotAppearance(at: index)
+        if index < slotBorders.count, selectedSlot != index {
+            slotBorders[index].strokeColor = Constants.UIPalette.borderInk.withAlphaComponent(0.75)
+            slotBorders[index].lineWidth = 1.5
+        }
     }
 
     func shakeCard(at index: Int) {
         guard index >= 0, index < cardNodes.count else { return }
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
         let card = cardNodes[index]
         card.removeAction(forKey: "shake")
         let shakeSeq = SKAction.sequence([

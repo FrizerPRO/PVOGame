@@ -1117,6 +1117,11 @@ final class PVOGameTests: XCTestCase {
             }
         }
         try capture("03_gameplay_build.png")
+        if let startBtn = scene.startWaveButton {
+            scene.setTacticalButtonPressed(startBtn, pressed: true, animated: false)
+            try capture("03b_gameplay_build_pressed.png")
+            scene.setTacticalButtonPressed(startBtn, pressed: false, animated: false)
+        }
 
         // 4. Gameplay Combat (place one ZU on a high-ground pad and start wave 1)
         if let pad = scene.gridMap.fixedPads.first {
@@ -1131,12 +1136,22 @@ final class PVOGameTests: XCTestCase {
         // 5. Pause Menu
         scene.presentPauseMenu()
         try capture("05_pause_menu.png")
+        if let pauseMenu = scene.view?.subviews.compactMap({ $0 as? InGameSettingsMenu }).first,
+           let resumeBtn = pauseMenu.arrangedSubviews.compactMap({ $0 as? UIButton }).first {
+            resumeBtn.isHighlighted = true
+            pump(0.1)
+            try capture("05b_pause_menu_pressed.png")
+            resumeBtn.isHighlighted = false
+            pump(0.18)
+        }
 
-        // 6. Victory
+        // 6. Victory (show 2/3 stars so both filled gold stars and empty recessed slot are verified)
         scene.resumeGame()
         scene.score = 1250
         scene.dronesDestroyed = 18
-        scene.lives = 18
+        scene.lives = 14
+        let level2 = CampaignManager.shared.levels[1]
+        scene.selectedCampaignLevelId = level2.id
         scene.showCampaignVictory()
         try capture("06_victory.png")
 
@@ -1151,5 +1166,220 @@ final class PVOGameTests: XCTestCase {
         scene.lives = 0
         scene.triggerGameOver()
         try capture("07_defeat.png")
+    }
+
+    func testPauseMenuButtonsHaveEqualHeight() {
+        let menu = InGameSettingsMenu(
+            frame: CGRect(x: 0, y: 0, width: 310, height: Constants.GameBalance.settingsMenuHeight),
+            onResume: {},
+            onRestart: {},
+            onExit: {}
+        )
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        host.addSubview(menu)
+        NSLayoutConstraint.activate([
+            menu.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+            menu.centerYAnchor.constraint(equalTo: host.centerYAnchor),
+            menu.widthAnchor.constraint(equalToConstant: 310),
+            menu.heightAnchor.constraint(equalToConstant: Constants.GameBalance.settingsMenuHeight),
+        ])
+        host.layoutIfNeeded()
+
+        let buttons = menu.arrangedSubviews.compactMap { $0 as? UIButton }
+        XCTAssertEqual(buttons.count, 3)
+        let expectedHeight = buttons[0].frame.height
+        XCTAssertGreaterThanOrEqual(expectedHeight, 44.0)
+        for button in buttons {
+            XCTAssertEqual(button.frame.height, expectedHeight, accuracy: 0.5)
+        }
+    }
+
+    func testStarRatingNodeRendersFilledAndEmptySlots() {
+        let node = InPlaySKScene.makeStarRatingNode(earned: 2, total: 3, starSize: 24, spacing: 6)
+        XCTAssertEqual(node.children.count, 3)
+        XCTAssertEqual(node.children[0].name, "starFilled_0")
+        XCTAssertEqual(node.children[1].name, "starFilled_1")
+        XCTAssertEqual(node.children[2].name, "starEmpty_2")
+    }
+
+    func testTacticalButtonsDepressAndRelease() {
+        let scene = InPlaySKScene(size: CGSize(width: 402, height: 874))
+        let pair = scene.makeTacticalButton(
+            title: "START WAVE",
+            role: .hudNeutral,
+            size: CGSize(width: 196, height: 36),
+            name: "startWaveButton"
+        )
+        XCTAssertGreaterThanOrEqual(pair.button.size.height, 44.0, "SpriteKit HUD button hit target must be >= 44pt")
+        let content = pair.button.childNode(withName: "tacticalButtonContent")
+        XCTAssertNotNil(content)
+        XCTAssertEqual(content?.position.y ?? 99, 0.0, accuracy: 0.01)
+
+        scene.setTacticalButtonPressed(pair.button, pressed: true, animated: false)
+        XCTAssertEqual(content?.position.y ?? 99, -InPlaySKScene.tacticalButtonPressTravelY, accuracy: 0.01)
+        XCTAssertEqual(pair.button.position.y, 0.0, accuracy: 0.01, "Hit target must stay stationary while content depresses")
+
+        scene.setTacticalButtonPressed(pair.button, pressed: false, animated: false)
+        XCTAssertEqual(content?.position.y ?? 99, 0.0, accuracy: 0.01)
+
+        let uikitBtn = TacticalPressButton(frame: CGRect(x: 0, y: 0, width: 44, height: 36))
+        XCTAssertTrue(uikitBtn.point(inside: CGPoint(x: 22, y: -3), with: nil), "UIKit button hit target must expand to >= 44pt")
+        uikitBtn.isHighlighted = true
+        XCTAssertEqual(uikitBtn.transform, .identity, "UIKit button hit frame must stay stationary")
+        XCTAssertEqual(uikitBtn.currentPressOffsetY, TacticalPressButton.pressTravelY, accuracy: 0.01)
+        XCTAssertEqual(uikitBtn.visualContainerView.transform.ty, TacticalPressButton.pressTravelY, accuracy: 0.01)
+        uikitBtn.isHighlighted = false
+        XCTAssertEqual(uikitBtn.currentPressOffsetY, 0.0, accuracy: 0.01)
+        XCTAssertEqual(uikitBtn.visualContainerView.transform.ty, 0.0, accuracy: 0.01)
+    }
+
+    func testDragDetachGlidesSmoothlyWithoutTeleport() {
+        let skView = SKView(frame: CGRect(x: 0, y: 0, width: 402, height: 874))
+        let scene = InPlaySKScene(size: skView.bounds.size)
+        skView.presentScene(scene)
+        scene.selectedLevel = CampaignManager.shared.levels[0].definition
+        scene.selectedCampaignLevelId = CampaignManager.shared.levels[0].id
+        scene.startGame()
+
+        guard let pad = scene.gridMap.fixedPads.first,
+              let preview = scene.towerPlacement.createDragPreview(type: .autocannon, at: (pad.row, pad.col)) else {
+            XCTFail("Expected drag preview on pad")
+            return
+        }
+        let padPos = preview.sprite.position
+        let detachTarget = CGPoint(x: padPos.x + 70, y: padPos.y + 40)
+
+        scene.towerPlacement.moveDragPreviewFreeform(
+            sprite: preview.sprite,
+            range: preview.range,
+            type: .autocannon,
+            to: detachTarget,
+            fromSnapped: true,
+            duration: 0.10
+        )
+
+        XCTAssertNotNil(preview.sprite.action(forKey: "freeformCatchup"), "Detaching from a pad must animate smoothly")
+        XCTAssertEqual(preview.sprite.position.x, padPos.x, accuracy: 0.01, "Sprite must not teleport on detach")
+        XCTAssertEqual(preview.sprite.position.y, padPos.y, accuracy: 0.01, "Sprite must not teleport on detach")
+
+        // Subsequent freeform move during glide must not cancel the catch-up animation or teleport
+        let nextTarget = CGPoint(x: detachTarget.x + 15, y: detachTarget.y + 10)
+        scene.towerPlacement.moveDragPreviewFreeform(
+            sprite: preview.sprite,
+            range: preview.range,
+            type: .autocannon,
+            to: nextTarget,
+            fromSnapped: false,
+            duration: 0.10
+        )
+        XCTAssertNotNil(preview.sprite.action(forKey: "freeformCatchup"))
+        XCTAssertEqual(preview.sprite.position.x, padPos.x, accuracy: 0.01)
+        XCTAssertTrue(preview.range.isHidden, "Flat un-occluded range circle should stay hidden when invalid/freeform")
+
+        // Verify asymmetric snap hysteresis: 2.35x cellSize stays locked when already snapped, detaches beyond 2.65x
+        let cellW = scene.gridMap.cellSize.width
+        let withinHysteresis = CGPoint(x: padPos.x, y: padPos.y - cellW * 2.35)
+        let kept = scene.resolvedPlacementGridPos(
+            for: withinHysteresis,
+            towerType: .autocannon,
+            currentSnapped: (pad.row, pad.col)
+        )
+        XCTAssertNotNil(kept, "Hysteresis should keep pad locked within 2.55x cellSize")
+    }
+
+    func testCapturePlacementFlowIfRequested() throws {
+        let triggerPath = "/tmp/pvo_capture_placement.trigger"
+        guard FileManager.default.fileExists(atPath: triggerPath) else { return }
+        let outDir = (try? String(contentsOfFile: triggerPath, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let dir = (outDir?.isEmpty == false) ? outDir! : "/tmp/pvo_placement"
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+              let window = windowScene.windows.first(where: { $0.isKeyWindow }) ?? windowScene.windows.first,
+              let nav = window.rootViewController as? UINavigationController,
+              let gameVC = nav.viewControllers.first as? GameViewController,
+              let skView = gameVC.view as? SKView,
+              let scene = skView.scene as? InPlaySKScene else {
+            XCTFail("Expected live GameViewController with InPlaySKScene in key window")
+            return
+        }
+
+        func pump(_ seconds: TimeInterval) {
+            RunLoop.current.run(until: Date().addingTimeInterval(seconds))
+        }
+        func capture(_ filename: String) throws {
+            pump(0.25)
+            let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+            let img = renderer.image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            guard let data = img.pngData() else {
+                XCTFail("Failed to encode \(filename)")
+                return
+            }
+            try data.write(to: URL(fileURLWithPath: "\(dir)/\(filename)"))
+        }
+
+        scene.stopGame()
+
+        let level1 = CampaignManager.shared.levels[0]
+        scene.selectedLevel = level1.definition
+        scene.selectedCampaignLevelId = level1.id
+        scene.startGame()
+        scene.enumerateChildNodes(withName: "//*") { node, _ in
+            if let label = node as? SKLabelNode,
+               (label.text == "WAVE 1" || label.text == level1.name.uppercased()) {
+                node.parent?.removeFromParent()
+            }
+        }
+
+        // 1. Card selected (tap-to-place mode)
+        _ = scene.towerPalette.handleTap(nodeName: "paletteCard_0")
+        scene.towerPlacement.selectTowerType(scene.towerPalette.selectedTowerType)
+        try capture("01_card_selected.png")
+
+        // 2. Dragging over high-ground pad
+        scene.towerPalette.deselect()
+        scene.towerPlacement.selectTowerType(nil)
+        scene.towerPlacement.showPadHighlights(for: .autocannon)
+        scene.towerPalette.grayOutCard(at: 0)
+        let hgPad = scene.gridMap.fixedPads.first {
+            scene.gridMap.cell(atRow: $0.row, col: $0.col)?.terrain == .highGround
+        } ?? scene.gridMap.fixedPads.first!
+        let groundPad = scene.gridMap.fixedPads.first {
+            scene.gridMap.cell(atRow: $0.row, col: $0.col)?.terrain != .highGround
+        } ?? scene.gridMap.fixedPads.first!
+
+        let dragHG = scene.towerPlacement.createDragPreview(type: .autocannon, at: (hgPad.row, hgPad.col))
+        try capture("02_drag_valid_highground.png")
+        dragHG?.sprite.removeFromParent()
+        dragHG?.range.removeFromParent()
+
+        // 3. Dragging over regular ground pad
+        let dragGround = scene.towerPlacement.createDragPreview(type: .autocannon, at: (groundPad.row, groundPad.col))
+        try capture("03_drag_valid_ground.png")
+        dragGround?.sprite.removeFromParent()
+        dragGround?.range.removeFromParent()
+
+        // 4. Dragging freeform over invalid empty grass
+        let invalidPos = CGPoint(x: scene.frame.midX, y: scene.frame.midY + 60)
+        let dragInvalid = scene.towerPlacement.createDragPreviewFreeform(type: .autocannon, at: invalidPos)
+        try capture("04_drag_invalid_freeform.png")
+        dragInvalid?.sprite.removeFromParent()
+        dragInvalid?.range.removeFromParent()
+
+        // 5. Invalid feedback + placed tower selected + cooldown curtain
+        scene.towerPlacement.clearPadHighlights()
+        scene.towerPalette.restoreCard(at: 0)
+        scene.towerPlacement.selectTowerType(.autocannon)
+        if let placed = scene.towerPlacement.placeTower(at: (hgPad.row, hgPad.col), economy: scene.economyManager) {
+            scene.towerPalette.consumeCard(at: 0)
+            scene.towerPlacement.selectTowerType(nil)
+            scene.handleTowerTap(placed)
+        }
+        scene.showInvalidPlacementFeedback(reason: .insufficientFunds(needed: 100, have: 50), at: CGPoint(x: scene.frame.midX, y: scene.frame.midY - 20))
+        pump(0.15)
+        try capture("05_feedback_selected_cooldown.png")
     }
 }

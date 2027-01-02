@@ -24,6 +24,7 @@ extension InPlaySKScene {
 
     func cancelDrag() {
         guard let state = dragState else { return }
+        towerPalette.setCardPressed(at: state.slotIndex, pressed: false)
         if state.isDragActive {
             towerPalette.restoreCard(at: state.slotIndex)
             state.previewNode?.removeAllActions()
@@ -36,15 +37,35 @@ extension InPlaySKScene {
     }
 
     /// Resolves a touch/drag world point to a placement grid coordinate.
-    /// When the level uses fixed AA pads, magnetically snaps to the nearest available pad.
-    private func resolvedPlacementGridPos(for location: CGPoint, towerType: TowerType) -> (row: Int, col: Int)? {
+    /// When the level uses fixed AA pads, uses asymmetric snap hysteresis (2.2x cell enter, 2.55x exit)
+    /// so dragging between pads flows smoothly while leaving open meadow areas clear for silent cancel.
+    func resolvedPlacementGridPos(
+        for location: CGPoint,
+        towerType: TowerType,
+        currentSnapped: (row: Int, col: Int)? = nil
+    ) -> (row: Int, col: Int)? {
         if !gridMap.fixedPads.isEmpty {
-            let snapRadius = gridMap.cellSize.width * 1.8
-            return gridMap.nearestAvailablePad(
+            let enterRadius = gridMap.cellSize.width * 2.2
+            if let nearest = gridMap.nearestAvailablePad(
                 to: location,
-                maxDistance: snapRadius,
+                maxDistance: enterRadius,
                 footprint: towerType.footprint
-            )
+            ) {
+                return nearest
+            }
+            if let current = currentSnapped,
+               gridMap.canPlaceTower(atRow: current.row, col: current.col, footprint: towerType.footprint) {
+                let currentPos = gridMap.worldPosition(
+                    forRow: current.row,
+                    col: current.col,
+                    footprint: towerType.footprint
+                )
+                let dist = hypot(location.x - currentPos.x, location.y - currentPos.y)
+                if dist <= gridMap.cellSize.width * 2.55 {
+                    return current
+                }
+            }
+            return nil
         }
         return gridMap.gridPosition(for: location)
     }
@@ -129,6 +150,26 @@ extension InPlaySKScene {
         let location = touch.location(in: self)
         let touchedNode = atPoint(location)
 
+        if let button = tacticalButtonNode(from: touchedNode) {
+            let canPress: Bool
+            switch currentPhase {
+            case .gameOver:
+                canPress = isEndOverlayInputEnabled()
+            case .build:
+                canPress = !hasMilitaryAidOverlay
+            default:
+                canPress = true
+            }
+            if canPress {
+                pressedTacticalButton = button
+                pressedTacticalButtonIsInside = true
+                setTacticalButtonPressed(button, pressed: true)
+                tacticalButtonHaptic.prepare()
+                tacticalButtonHaptic.impactOccurred()
+                return
+            }
+        }
+
         switch currentPhase {
         case .mainMenu:
             if childNode(withName: "//levelSelectOverlay") != nil {
@@ -136,46 +177,8 @@ extension InPlaySKScene {
                 return
             }
 
-            if touchedNode.name == "startGameButton" {
-                selectedLevel = LevelDefinition.level1
-                selectedCampaignLevelId = nil
-                startGame()
-            } else if touchedNode.name == "campaignButton" {
-                showLevelSelect()
-            }
-
         case .gameOver:
-            guard isEndOverlayInputEnabled() else { return }
-            if touchedNode.name == "playAgainButton" {
-                playAgain()
-            } else if touchedNode.name == "menuButton_gameOver" {
-                enumerateChildNodes(withName: "//gameOverOverlay") { node, _ in
-                    node.removeFromParent()
-                }
-                stopGame()
-                showMainMenu()
-            } else if touchedNode.name == "victoryNextButton" {
-                enumerateChildNodes(withName: "//victoryOverlay") { node, _ in
-                    node.removeFromParent()
-                }
-                stopGame()
-                // Start next campaign level
-                if let currentId = selectedCampaignLevelId,
-                   let currentIdx = CampaignManager.shared.levels.firstIndex(where: { $0.id == currentId }),
-                   currentIdx + 1 < CampaignManager.shared.levels.count {
-                    let nextLevel = CampaignManager.shared.levels[currentIdx + 1]
-                    selectedLevel = nextLevel.definition
-                    selectedCampaignLevelId = nextLevel.id
-                    startGame()
-                }
-            } else if touchedNode.name == "victoryMenuButton" {
-                enumerateChildNodes(withName: "//victoryOverlay") { node, _ in
-                    node.removeFromParent()
-                }
-                stopGame()
-                showMainMenu()
-                showLevelSelect()
-            }
+            return
 
         case .build:
             // Military Aid card selection
@@ -188,25 +191,16 @@ extension InPlaySKScene {
             // Block other interactions while aid overlay is shown
             if hasMilitaryAidOverlay { return }
 
-            // Check start wave button (build phase only)
-            if touchedNode.name == "startWaveButton" {
-                let earlyBonus = Int(interWaveCountdown * 2)
-                if earlyBonus > 0 {
-                    economyManager.earn(earlyBonus)
-                }
-                interWaveCountdown = 0
-                startCombatPhase()
-                return
-            }
-
             // Drag initiation: touch on tower palette card
             if !isNightWave, let slotIdx = towerPalette.slotIndex(at: location, in: self),
                let towerType = towerPalette.towerType(at: slotIdx) {
                 if towerPalette.isOnCooldown(at: slotIdx) {
                     towerPalette.shakeCard(at: slotIdx)
+                    triggerErrorHaptic()
                     return
                 }
                 cancelDrag()
+                towerPalette.setCardPressed(at: slotIdx, pressed: true)
                 dragState = DragState(slotIndex: slotIdx, towerType: towerType, startLocation: location)
                 return
             }
@@ -220,9 +214,11 @@ extension InPlaySKScene {
                let towerType = towerPalette.towerType(at: slotIdx) {
                 if towerPalette.isOnCooldown(at: slotIdx) {
                     towerPalette.shakeCard(at: slotIdx)
+                    triggerErrorHaptic()
                     return
                 }
                 cancelDrag()
+                towerPalette.setCardPressed(at: slotIdx, pressed: true)
                 dragState = DragState(slotIndex: slotIdx, towerType: towerType, startLocation: location)
                 return
             }
@@ -237,6 +233,15 @@ extension InPlaySKScene {
         super.touchesMoved(touches, with: event)
         guard let touch = touches.first else { return }
         let location = touch.location(in: self)
+
+        if let button = pressedTacticalButton {
+            let inside = isPoint(location, insideTacticalButton: button)
+            if inside != pressedTacticalButtonIsInside {
+                pressedTacticalButtonIsInside = inside
+                setTacticalButtonPressed(button, pressed: inside)
+            }
+            return
+        }
 
         if currentPhase == .mainMenu,
            levelSelectContentNode != nil,
@@ -256,21 +261,24 @@ extension InPlaySKScene {
 
             // Activate drag
             state.isDragActive = true
+            dismissTowerActionPanel(clearSelection: true)
+            dismissSettlementActionPanel()
             towerPalette.deselect()
             towerPlacement.selectTowerType(nil)
             towerPlacement.clearPreview()
             towerPlacement.showPadHighlights(for: state.towerType)
             towerPalette.grayOutCard(at: state.slotIndex)
+            snapSelectionHaptic.prepare()
 
-            // Create preview at nearest grid cell (or snapped pad) or at finger position
-            if let gridPos = resolvedPlacementGridPos(for: location, towerType: state.towerType) {
+            let targetPoint = dragTargetPoint(for: location)
+            if let gridPos = resolvedPlacementGridPos(for: targetPoint, towerType: state.towerType) {
                 if let preview = towerPlacement.createDragPreview(type: state.towerType, at: gridPos) {
                     state.previewNode = preview.sprite
                     state.rangeNode = preview.range
                     state.currentGridPos = gridPos
                 }
             } else {
-                if let preview = towerPlacement.createDragPreviewFreeform(type: state.towerType, at: location) {
+                if let preview = towerPlacement.createDragPreviewFreeform(type: state.towerType, at: targetPoint) {
                     state.previewNode = preview.sprite
                     state.rangeNode = preview.range
                     state.currentGridPos = nil
@@ -280,22 +288,35 @@ extension InPlaySKScene {
             return
         }
 
-        // Drag is active — update preview position
-        if let gridPos = resolvedPlacementGridPos(for: location, towerType: state.towerType) {
-            // On the grid — snap to cells (or nearest available fixed pad)
+        // Drag is active — update preview position using thumb-occlusion offset + snap hysteresis
+        let targetPoint = dragTargetPoint(for: location)
+        if let gridPos = resolvedPlacementGridPos(
+            for: targetPoint,
+            towerType: state.towerType,
+            currentSnapped: state.currentGridPos
+        ) {
             let sameCell = state.currentGridPos.map { $0.row == gridPos.row && $0.col == gridPos.col } ?? false
             if !sameCell, let sprite = state.previewNode, let range = state.rangeNode {
                 towerPlacement.updateDragPreview(
                     sprite: sprite, range: range,
                     type: state.towerType, to: gridPos,
                     duration: cellSnapDuration)
+                snapSelectionHaptic.selectionChanged()
+                snapSelectionHaptic.prepare()
                 state.currentGridPos = gridPos
                 dragState = state
             }
         } else {
-            // Outside grid (or too far from any free pad) — follow finger
             if let sprite = state.previewNode, let range = state.rangeNode {
-                towerPlacement.moveDragPreviewFreeform(sprite: sprite, range: range, to: location)
+                let wasSnapped = (state.currentGridPos != nil)
+                towerPlacement.moveDragPreviewFreeform(
+                    sprite: sprite,
+                    range: range,
+                    type: state.towerType,
+                    to: targetPoint,
+                    fromSnapped: wasSnapped,
+                    duration: cellSnapDuration
+                )
                 state.currentGridPos = nil
                 dragState = state
             }
@@ -307,6 +328,17 @@ extension InPlaySKScene {
         guard let touch = touches.first else { return }
         let location = touch.location(in: self)
 
+        if let button = pressedTacticalButton {
+            let shouldFire = isPoint(location, insideTacticalButton: button)
+            pressedTacticalButton = nil
+            pressedTacticalButtonIsInside = false
+            setTacticalButtonPressed(button, pressed: false)
+            if shouldFire {
+                triggerTacticalButtonAction(for: button)
+            }
+            return
+        }
+
         if currentPhase == .mainMenu,
            childNode(withName: "//levelSelectOverlay") != nil {
             endLevelSelectTouch(at: location)
@@ -317,14 +349,31 @@ extension InPlaySKScene {
 
         if !state.isDragActive {
             // Was a tap, not a drag — forward to existing tap logic
+            towerPalette.setCardPressed(at: state.slotIndex, pressed: false)
             dragState = nil
             let touchedNode = atPoint(location)
-            if towerPalette.handleTap(nodeName: touchedNode.name) {
+            if !economyManager.canAfford(state.towerType.cost) {
+                towerPalette.shakeCard(at: state.slotIndex)
+                triggerErrorHaptic()
+                let cardPos = towerPalette.cardCenter(at: state.slotIndex, in: self) ?? location
+                showInvalidPlacementFeedback(
+                    reason: .insufficientFunds(needed: state.towerType.cost, have: economyManager.resources),
+                    at: cardPos
+                )
+            } else if towerPalette.handleTap(nodeName: touchedNode.name) {
+                dismissTowerActionPanel(clearSelection: true)
+                dismissSettlementActionPanel()
                 towerPlacement.selectTowerType(towerPalette.selectedTowerType)
                 towerPlacement.clearPreview()
             } else {
                 handleTowerInteraction(touchedNode: touchedNode, location: location)
             }
+            return
+        }
+
+        // Silent drag-to-cancel when releasing back over the bottom dock
+        if location.y <= towerPalette.dockTopY(in: self) + 14 {
+            silentlyCancelDrag(state, fallbackPosition: location)
             return
         }
 
@@ -360,11 +409,11 @@ extension InPlaySKScene {
         }
 
         do {
-            // Invalid placement — determine reason for feedback.
-            // Order matters: off-grid dominates, then cell-level issues,
-            // then affordability (only surfaced when the cell itself was fine).
+            // Only surface error pills for real mistakes (occupied pad / insufficient funds);
+            // dropping on empty grass or off-grid cancels silently without scolding the player.
             let reason: InvalidPlacementReason
             let feedbackPos: CGPoint
+            let targetPoint = dragTargetPoint(for: location)
             if let gridPos = state.currentGridPos {
                 let anchor = TowerPlacementManager.clampedAnchor(
                     row: gridPos.row, col: gridPos.col, footprint: footprint, in: gridMap)
@@ -374,9 +423,13 @@ extension InPlaySKScene {
                 } else {
                     reason = .insufficientFunds(needed: towerType.cost, have: economyManager.resources)
                 }
+            } else if let directGrid = gridMap.gridPosition(for: targetPoint),
+                      gridMap.fixedPads.contains(GridCoord(row: directGrid.row, col: directGrid.col)) {
+                feedbackPos = state.previewNode?.position ?? targetPoint
+                reason = .invalidCell
             } else {
-                feedbackPos = state.previewNode?.position ?? location
-                reason = gridMap.gridPosition(for: location) != nil ? .invalidCell : .offGrid
+                silentlyCancelDrag(state, fallbackPosition: location)
+                return
             }
 
             showInvalidPlacementFeedback(reason: reason, at: feedbackPos)
@@ -390,11 +443,116 @@ extension InPlaySKScene {
         dragState = nil
     }
 
+    private func silentlyCancelDrag(_ state: DragState, fallbackPosition: CGPoint) {
+        let returnTarget = towerPalette.cardCenter(at: state.slotIndex, in: self) ?? fallbackPosition
+        state.rangeNode?.removeAllActions()
+        state.rangeNode?.run(SKAction.sequence([SKAction.fadeOut(withDuration: 0.12), SKAction.removeFromParent()]))
+        if let sprite = state.previewNode {
+            sprite.removeAllActions()
+            let duration: TimeInterval = UIAccessibility.isReduceMotionEnabled ? 0.08 : 0.14
+            sprite.run(SKAction.sequence([
+                SKAction.group([
+                    SKAction.move(to: returnTarget, duration: duration),
+                    SKAction.scale(to: 0.45, duration: duration),
+                    SKAction.fadeOut(withDuration: duration)
+                ]),
+                SKAction.removeFromParent()
+            ]))
+        }
+        towerPalette.restoreCard(at: state.slotIndex)
+        towerPlacement.clearPadHighlights()
+        dragState = nil
+    }
+
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         super.touchesCancelled(touches, with: event)
+        if let button = pressedTacticalButton {
+            setTacticalButtonPressed(button, pressed: false)
+            pressedTacticalButton = nil
+            pressedTacticalButtonIsInside = false
+        }
         levelSelectTouchStart = nil
         levelSelectDidScroll = false
         cancelDrag()
+    }
+
+    private func triggerTacticalButtonAction(for button: SKSpriteNode) {
+        guard let name = button.name else { return }
+        switch name {
+        case "startGameButton":
+            guard currentPhase == .mainMenu else { return }
+            selectedLevel = LevelDefinition.level1
+            selectedCampaignLevelId = nil
+            startGame()
+        case "campaignButton":
+            guard currentPhase == .mainMenu else { return }
+            showLevelSelect()
+        case "levelSelectBack":
+            guard currentPhase == .mainMenu else { return }
+            enumerateChildNodes(withName: "//levelSelectOverlay") { node, _ in
+                node.removeFromParent()
+            }
+            resetLevelSelectState()
+            showMainMenu()
+        case "playAgainButton":
+            guard currentPhase == .gameOver, isEndOverlayInputEnabled() else { return }
+            playAgain()
+        case "menuButton_gameOver":
+            guard currentPhase == .gameOver, isEndOverlayInputEnabled() else { return }
+            enumerateChildNodes(withName: "//gameOverOverlay") { node, _ in
+                node.removeFromParent()
+            }
+            stopGame()
+            showMainMenu()
+        case "victoryNextButton":
+            guard currentPhase == .gameOver, isEndOverlayInputEnabled() else { return }
+            enumerateChildNodes(withName: "//victoryOverlay") { node, _ in
+                node.removeFromParent()
+            }
+            stopGame()
+            if let currentId = selectedCampaignLevelId,
+               let currentIdx = CampaignManager.shared.levels.firstIndex(where: { $0.id == currentId }),
+               currentIdx + 1 < CampaignManager.shared.levels.count {
+                let nextLevel = CampaignManager.shared.levels[currentIdx + 1]
+                selectedLevel = nextLevel.definition
+                selectedCampaignLevelId = nextLevel.id
+                startGame()
+            }
+        case "victoryMenuButton":
+            guard currentPhase == .gameOver, isEndOverlayInputEnabled() else { return }
+            enumerateChildNodes(withName: "//victoryOverlay") { node, _ in
+                node.removeFromParent()
+            }
+            stopGame()
+            showMainMenu()
+            showLevelSelect()
+        case "startWaveButton":
+            guard currentPhase == .build, !hasMilitaryAidOverlay else { return }
+            let earlyBonus = Int(interWaveCountdown * 2)
+            if earlyBonus > 0 {
+                economyManager.earn(earlyBonus)
+            }
+            interWaveCountdown = 0
+            startCombatPhase()
+        case "speedButton":
+            guard currentPhase == .build || currentPhase == .combat else { return }
+            toggleGameSpeed()
+        case "sellButton":
+            guard currentPhase == .build || currentPhase == .combat else { return }
+            if let tower = selectedTower {
+                let wasRefinery = tower.towerType == .oilRefinery
+                towerPlacement.sellTower(tower, economy: economyManager)
+                if wasRefinery {
+                    retargetDronesFromRefinery(tower)
+                }
+                selectedTower = nil
+                dismissTowerActionPanel()
+                synergyManager.recalculate(towers: towerPlacement.towers, in: self)
+                updateHUD()
+            }
+        default:
+            break
+        }
     }
 
     func handleTowerInteraction(touchedNode: SKNode, location: CGPoint) {
@@ -444,26 +602,63 @@ extension InPlaySKScene {
         // Grid tap for tower placement or tower info
         dismissSettlementActionPanel()
         if let selectedType = towerPlacement.selectedTowerType, !isNightWave {
+            // If player tapped directly on an already-placed tower, switch selection to it
+            if let directPos = gridMap.gridPosition(for: location),
+               let existingTower = towerPlacement.towerAt(gridPos: directPos) {
+                towerPalette.deselect()
+                towerPlacement.selectTowerType(nil)
+                handleTowerTap(existingTower)
+                return
+            }
+
             if let gridPos = resolvedPlacementGridPos(for: location, towerType: selectedType) {
                 let footprint = selectedType.footprint
                 let anchor = TowerPlacementManager.clampedAnchor(
                     row: gridPos.row, col: gridPos.col, footprint: footprint, in: gridMap)
-                if gridMap.canPlaceTower(atRow: anchor.row, col: anchor.col, footprint: footprint) {
+                let worldPos = gridMap.worldPosition(forRow: anchor.row, col: anchor.col, footprint: footprint)
+                if !economyManager.canAfford(selectedType.cost) {
+                    showInvalidPlacementFeedback(
+                        reason: .insufficientFunds(needed: selectedType.cost, have: economyManager.resources),
+                        at: worldPos
+                    )
+                    triggerErrorHaptic()
+                } else if gridMap.canPlaceTower(atRow: anchor.row, col: anchor.col, footprint: footprint) {
                     if towerPlacement.placeTower(at: gridPos, economy: economyManager) != nil {
                         towerPalette.consumeSelected()
                         towerPlacement.selectTowerType(nil)
                         synergyManager.recalculate(towers: towerPlacement.towers, in: self)
                     }
                     updateHUD()
+                } else {
+                    showInvalidPlacementFeedback(reason: .invalidCell, at: worldPos)
+                    triggerErrorHaptic()
                 }
+            } else {
+                // Tapping empty grass away from pads cleanly cancels tap-to-place mode
+                towerPalette.deselect()
+                towerPlacement.selectTowerType(nil)
             }
         } else if let gridPos = gridMap.gridPosition(for: location) {
             if let tower = towerPlacement.towerAt(gridPos: gridPos) {
                 handleTowerTap(tower)
             } else if let settlement = settlementManager?.settlement(atRow: gridPos.row, col: gridPos.col) {
                 handleSettlementTap(settlement)
+            } else {
+                dismissTowerActionPanel(clearSelection: true)
             }
+        } else {
+            dismissTowerActionPanel(clearSelection: true)
         }
+    }
+
+    /// Lifts the drag preview above the player's thumb so the target pad stays visible,
+    /// tapering smoothly near the top HUD so upper pads remain reachable.
+    func dragTargetPoint(for location: CGPoint) -> CGPoint {
+        let maxLift: CGFloat = 52
+        let topLimit = frame.height - safeTop - 96
+        let clampedY = min(location.y + maxLift, topLimit)
+        let clampedX = min(max(location.x, 24), frame.width - 24)
+        return CGPoint(x: clampedX, y: clampedY)
     }
 
     func handleSettlementTap(_ settlement: SettlementEntity) {
@@ -568,42 +763,66 @@ extension InPlaySKScene {
     }
 
     func showTowerActions(_ tower: TowerEntity) {
-        // Remove existing action panel
-        enumerateChildNodes(withName: "//towerActionPanel") { node, _ in
-            node.removeFromParent()
-        }
+        // Remove existing action panel without clearing selection
+        dismissTowerActionPanel(clearSelection: false)
 
         guard let stats = tower.stats else { return }
         let pos = tower.worldPosition
+        let buttonWidth: CGFloat = 112
+        let buttonHeight: CGFloat = 34
+
+        let clampedX = min(max(pos.x, buttonWidth / 2 + 12), frame.width - buttonWidth / 2 - 12)
+        let topLimit = frame.height - safeTop - 100
+        let panelY = (pos.y + 48 > topLimit) ? (pos.y - 48) : (pos.y + 48)
 
         let panel = SKNode()
         panel.name = "towerActionPanel"
         panel.zPosition = 97
-        panel.position = CGPoint(x: pos.x, y: pos.y + 45)
+        panel.position = CGPoint(x: clampedX, y: panelY)
 
         let sellPair = makeTacticalButton(
             title: "SELL +\(stats.sellValue)",
             role: .destructive,
-            size: CGSize(width: 96, height: 32),
+            size: CGSize(width: buttonWidth, height: buttonHeight),
             name: "sellButton",
             fontSize: 11,
             cornerRadius: 8
         )
+        // Add shared currency coin icon inside tacticalButtonContent so it moves with the button press
+        let sellContent = sellPair.button.childNode(withName: "tacticalButtonContent") ?? sellPair.button
+        let coinSize: CGFloat = 12
+        let coinSprite = SKSpriteNode(
+            texture: Self.renderHudIcon("dp", size: coinSize),
+            size: CGSize(width: coinSize, height: coinSize)
+        )
+        coinSprite.position = CGPoint(x: -buttonWidth / 2 + 16, y: 1.5)
+        coinSprite.zPosition = 2
+        coinSprite.name = "sellButton"
+        sellContent.addChild(coinSprite)
+        sellPair.label.position = CGPoint(x: 7, y: 1.5)
+
         sellPair.button.position = .zero
         panel.addChild(sellPair.button)
 
         addChild(panel)
 
-        // Auto-dismiss after a delay
+        // Auto-dismiss after a delay AND clear selected tower + range ring cleanly
         panel.run(SKAction.sequence([
             SKAction.wait(forDuration: 5),
-            SKAction.removeFromParent()
+            SKAction.run { [weak self] in
+                self?.dismissTowerActionPanel(clearSelection: true)
+            }
         ]))
     }
 
-    func dismissTowerActionPanel() {
+    func dismissTowerActionPanel(clearSelection: Bool = false) {
         enumerateChildNodes(withName: "//towerActionPanel") { node, _ in
+            node.removeAllActions()
             node.removeFromParent()
+        }
+        if clearSelection {
+            selectedTower?.hideRangeIndicator()
+            selectedTower = nil
         }
     }
 }

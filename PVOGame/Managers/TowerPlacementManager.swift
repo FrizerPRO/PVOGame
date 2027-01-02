@@ -11,6 +11,8 @@ class TowerPlacementManager {
     private var previewNode: SKSpriteNode?
     private var previewRangeNode: SKShapeNode?
     private var padHighlightLayer: SKNode?
+    private var padHighlightRings: [GridCoord: SKShapeNode] = [:]
+    private var snappedPadCoord: GridCoord?
     var towers = [TowerEntity]()
 
     init(scene: InPlaySKScene) {
@@ -27,6 +29,137 @@ class TowerPlacementManager {
         }
     }
 
+    // MARK: - Soft Watercolor Range & Pad Palette
+
+    static var parchmentColor: UIColor { Constants.UIPalette.textPrimary }
+    /// Warm sunlit parchment (R >= G > B) so ground range wash stays cohesive with the warm meadow.
+    static var warmParchmentColor: UIColor {
+        Constants.UIPalette.shaded(Constants.UIPalette.accentGold, factor: 1.55)
+    }
+    static var sageNeutralColor: UIColor { Constants.UIPalette.actionNeutral }
+    static var inkColor: UIColor { Constants.UIPalette.borderInk }
+    static var paleBrassColor: UIColor { Constants.UIPalette.shaded(Constants.UIPalette.accentGold, factor: 1.38) }
+    static var midBrassColor: UIColor { Constants.UIPalette.shaded(Constants.UIPalette.accentGold, factor: 1.25) }
+    static var mutedRustColor: UIColor { Constants.UIPalette.shaded(Constants.UIPalette.danger, factor: 0.85) }
+
+    /// Soft feathered sunlit radial glow with a gentle luminous inner rim for organic pad affordance.
+    private static let softPadGlowTexture: SKTexture = {
+        let size = CGSize(width: 128, height: 128)
+        let img = UIGraphicsImageRenderer(size: size).image { ctx in
+            let cg = ctx.cgContext
+            let center = CGPoint(x: 64, y: 64)
+            let colors = [
+                UIColor(white: 1.0, alpha: 0.36).cgColor,
+                UIColor(white: 1.0, alpha: 0.44).cgColor,
+                UIColor(white: 1.0, alpha: 0.72).cgColor,
+                UIColor(white: 1.0, alpha: 0.24).cgColor,
+                UIColor(white: 1.0, alpha: 0.0).cgColor,
+            ] as CFArray
+            if let grad = CGGradient(
+                colorsSpace: CGColorSpaceCreateDeviceRGB(),
+                colors: colors,
+                locations: [0.0, 0.56, 0.78, 0.90, 1.0]
+            ) {
+                cg.drawRadialGradient(grad, startCenter: center, startRadius: 0, endCenter: center, endRadius: 64, options: [])
+            }
+        }
+        return SKTexture(image: img)
+    }()
+
+    static func makeRangeOverlayNode(
+        path: CGPath,
+        radius: CGFloat,
+        onHighGround: Bool,
+        isSelectedState: Bool
+    ) -> SKShapeNode {
+        let root = SKShapeNode(path: path)
+        root.lineJoin = .round
+        root.lineCap = .round
+        root.zPosition = 22
+
+        // Whisper-soft charcoal ink contour keeps LOS hill notches readable over bright sand
+        let subtleInk = SKShapeNode(path: path)
+        subtleInk.name = "rangeSubtleInk"
+        subtleInk.fillColor = .clear
+        subtleInk.lineJoin = .round
+        subtleInk.lineCap = .round
+        subtleInk.zPosition = -2
+        root.addChild(subtleInk)
+
+        let softFeather = SKShapeNode(path: path)
+        softFeather.name = "rangeSoftFeather"
+        softFeather.fillColor = .clear
+        softFeather.lineJoin = .round
+        softFeather.lineCap = .round
+        softFeather.zPosition = -1
+        root.addChild(softFeather)
+
+        applyRangeOverlayStyle(
+            to: root,
+            path: path,
+            radius: radius,
+            valid: true,
+            onHighGround: onHighGround,
+            isSelectedState: isSelectedState
+        )
+        return root
+    }
+
+    static func applyRangeOverlayStyle(
+        to rangeNode: SKShapeNode,
+        path: CGPath?,
+        radius: CGFloat,
+        valid: Bool,
+        onHighGround: Bool,
+        isSelectedState: Bool
+    ) {
+        guard valid else {
+            rangeNode.isHidden = true
+            return
+        }
+        rangeNode.isHidden = false
+        rangeNode.alpha = 1.0
+        if let path {
+            rangeNode.path = path
+        }
+        let activePath = path ?? rangeNode.path
+        let subtleInk = rangeNode.childNode(withName: "rangeSubtleInk") as? SKShapeNode
+        let softFeather = rangeNode.childNode(withName: "rangeSoftFeather") as? SKShapeNode
+        if let activePath {
+            subtleInk?.path = activePath
+            softFeather?.path = activePath
+        }
+
+        let washTint = onHighGround ? paleBrassColor : warmParchmentColor
+        subtleInk?.strokeColor = inkColor.withAlphaComponent(isSelectedState ? 0.14 : 0.20)
+        subtleInk?.lineWidth = isSelectedState ? 2.8 : 3.4
+
+        softFeather?.strokeColor = washTint.withAlphaComponent(isSelectedState ? 0.08 : 0.12)
+        softFeather?.lineWidth = 6.5
+
+        rangeNode.fillColor = washTint.withAlphaComponent(
+            isSelectedState ? (onHighGround ? 0.10 : 0.08) : (onHighGround ? 0.16 : 0.13)
+        )
+        rangeNode.strokeColor = washTint.withAlphaComponent(
+            isSelectedState ? (onHighGround ? 0.28 : 0.22) : (onHighGround ? 0.36 : 0.30)
+        )
+        rangeNode.lineWidth = 1.8
+    }
+
+    static func updateRangeOverlayPath(_ rangeNode: SKShapeNode, path: CGPath) {
+        rangeNode.path = path
+        (rangeNode.childNode(withName: "rangeSubtleInk") as? SKShapeNode)?.path = path
+        (rangeNode.childNode(withName: "rangeSoftFeather") as? SKShapeNode)?.path = path
+    }
+
+    private func padPulseAction() -> SKAction {
+        let fadeDown = SKAction.fadeAlpha(to: 0.72, duration: 1.2)
+        fadeDown.timingMode = .easeInEaseOut
+        let fadeUp = SKAction.fadeAlpha(to: 1.0, duration: 1.2)
+        fadeUp.timingMode = .easeInEaseOut
+        return SKAction.repeatForever(SKAction.sequence([fadeDown, fadeUp]))
+    }
+
     func showPadHighlights(for type: TowerType) {
         clearPadHighlights()
         guard let scene, !scene.gridMap.fixedPads.isEmpty else { return }
@@ -36,96 +169,94 @@ class TowerPlacementManager {
         layer.zPosition = 18
 
         let footprint = type.footprint
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
 
         for coord in scene.gridMap.fixedPads {
             guard scene.gridMap.canPlaceTower(atRow: coord.row, col: coord.col, footprint: footprint) else {
                 continue
             }
             let isHighGround = scene.gridMap.cell(atRow: coord.row, col: coord.col)?.terrain == .highGround
-            let ringRadius: CGFloat = isHighGround ? 31 : 27
-            let highlight = SKShapeNode(circleOfRadius: ringRadius)
-            highlight.position = scene.gridMap.worldPosition(forRow: coord.row, col: coord.col)
-            highlight.lineWidth = 2.2
-            if isHighGround {
-                highlight.strokeColor = UIColor(red: 1.0, green: 0.84, blue: 0.2, alpha: 0.95)
-                highlight.fillColor = UIColor(red: 1.0, green: 0.84, blue: 0.2, alpha: 0.16)
+            let glowDiameter: CGFloat = isHighGround ? 54.0 : 62.0
+            let worldPos = scene.gridMap.worldPosition(forRow: coord.row, col: coord.col)
 
-                let badge = SKLabelNode(fontNamed: Constants.GameBalance.hudFontName)
-                badge.text = "+20%"
-                badge.fontSize = 9
-                badge.fontColor = UIColor(red: 1.0, green: 0.88, blue: 0.35, alpha: 1.0)
+            // Soft feathered warm sunlight wash on the sand clearing (readable without hard strokes)
+            let highlight = SKShapeNode(circleOfRadius: glowDiameter / 2)
+            highlight.position = worldPos
+            highlight.fillColor = .clear
+            highlight.strokeColor = .clear
+            highlight.userData = NSMutableDictionary(dictionary: ["isHighGround": isHighGround])
+
+            let glow = SKSpriteNode(texture: Self.softPadGlowTexture, size: CGSize(width: glowDiameter, height: glowDiameter))
+            glow.name = "padGlowSprite"
+            glow.color = isHighGround ? Self.midBrassColor : Self.warmParchmentColor
+            glow.colorBlendFactor = 1.0
+            glow.alpha = isHighGround ? 0.78 : 0.66
+            highlight.addChild(glow)
+
+            if !reduceMotion {
+                highlight.alpha = 1.0
+                highlight.run(padPulseAction(), withKey: "padPulse")
+            }
+            layer.addChild(highlight)
+            padHighlightRings[coord] = highlight
+
+            // Non-pulsing high-ground range bonus pill positioned clear of the rocky rim
+            if isHighGround {
+                let pillSize = CGSize(width: 48, height: 15)
+                let pill = SKShapeNode(rectOf: pillSize, cornerRadius: 7.5)
+                pill.fillColor = Constants.UIPalette.surfaceElevated.withAlphaComponent(0.94)
+                pill.strokeColor = Self.inkColor
+                pill.lineWidth = 1.4
+                pill.position = CGPoint(x: worldPos.x, y: worldPos.y + 45)
+                pill.zPosition = 2
+
+                let innerRim = SKShapeNode(rectOf: CGSize(width: pillSize.width - 2.4, height: pillSize.height - 2.4), cornerRadius: 6.3)
+                innerRim.fillColor = .clear
+                innerRim.strokeColor = Self.midBrassColor.withAlphaComponent(0.65)
+                innerRim.lineWidth = 0.9
+                innerRim.zPosition = 1
+                pill.addChild(innerRim)
+
+                let badge = SKLabelNode(fontNamed: Constants.UIPalette.fontBold)
+                badge.text = "+20% RNG"
+                badge.fontSize = 8.5
+                badge.fontColor = Self.paleBrassColor
                 badge.verticalAlignmentMode = .center
                 badge.horizontalAlignmentMode = .center
-                badge.position = CGPoint(x: 0, y: ringRadius + 8)
-                highlight.addChild(badge)
-            } else {
-                highlight.strokeColor = UIColor(red: 0.52, green: 0.95, blue: 0.58, alpha: 0.88)
-                highlight.fillColor = UIColor(red: 0.52, green: 0.95, blue: 0.58, alpha: 0.12)
+                badge.zPosition = 2
+                pill.addChild(badge)
+                layer.addChild(pill)
             }
-
-            highlight.run(SKAction.repeatForever(SKAction.sequence([
-                SKAction.fadeAlpha(to: 0.45, duration: 0.65),
-                SKAction.fadeAlpha(to: 0.95, duration: 0.65),
-            ])))
-            layer.addChild(highlight)
         }
 
         scene.addChild(layer)
         padHighlightLayer = layer
     }
 
-    func clearPadHighlights() {
-        padHighlightLayer?.removeFromParent()
-        padHighlightLayer = nil
+    func setSnappedPad(_ coord: GridCoord?) {
+        guard coord != snappedPadCoord else { return }
+        if let prev = snappedPadCoord, let prevRing = padHighlightRings[prev] {
+            let isHG = prevRing.userData?["isHighGround"] as? Bool ?? false
+            (prevRing.childNode(withName: "padGlowSprite") as? SKSpriteNode)?.alpha = isHG ? 0.78 : 0.66
+            prevRing.setScale(1.0)
+            if !UIAccessibility.isReduceMotionEnabled {
+                prevRing.run(padPulseAction(), withKey: "padPulse")
+            }
+        }
+        snappedPadCoord = coord
+        if let coord, let ring = padHighlightRings[coord] {
+            ring.removeAction(forKey: "padPulse")
+            ring.alpha = 1.0
+            (ring.childNode(withName: "padGlowSprite") as? SKSpriteNode)?.alpha = 0.95
+            ring.setScale(UIAccessibility.isReduceMotionEnabled ? 1.0 : 1.08)
+        }
     }
 
-    func showPreview(at gridPos: (row: Int, col: Int)) {
-        guard let scene, let type = selectedTowerType else { return }
-        clearPreview()
-
-        let footprint = type.footprint
-        let anchor = clampedAnchor(from: gridPos, footprint: footprint, in: scene.gridMap)
-        let worldPos = scene.gridMap.worldPosition(forRow: anchor.row, col: anchor.col, footprint: footprint)
-        let canPlace = scene.gridMap.canPlaceTower(atRow: anchor.row, col: anchor.col, footprint: footprint)
-
-        let towerColor = type.color
-
-        let previewSize = CGSize(
-            width: Constants.SpriteSize.towerPreview * CGFloat(footprint.cols),
-            height: Constants.SpriteSize.towerPreview * CGFloat(footprint.rows)
-        )
-        let preview = SKSpriteNode(color: canPlace ? towerColor.withAlphaComponent(0.5) : .red.withAlphaComponent(0.5),
-                                    size: previewSize)
-        preview.position = worldPos
-        preview.zPosition = 30
-        scene.addChild(preview)
-        previewNode = preview
-
-        var previewRange = type.baseRange
-        // HighGround range bonus applies to preview too
-        let terrainCell = scene.gridMap.cell(atRow: anchor.row, col: anchor.col)
-        let onHighGround = terrainCell?.terrain == .highGround
-        if onHighGround {
-            previewRange *= Constants.TerrainZone.highGroundRangeMultiplier
-        }
-
-        let rangeCircle: SKShapeNode
-        if !onHighGround {
-            let occludedPath = scene.gridMap.rangePathWithOcclusion(radius: previewRange, towerWorldPos: worldPos, towerOnHighGround: false)
-            rangeCircle = SKShapeNode(path: occludedPath)
-            rangeCircle.position = worldPos
-        } else {
-            rangeCircle = SKShapeNode(circleOfRadius: previewRange)
-            rangeCircle.position = worldPos
-        }
-        let gold = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1.0)
-        let activeColor: UIColor = canPlace ? (onHighGround ? gold : towerColor) : .red
-        rangeCircle.strokeColor = activeColor.withAlphaComponent(0.72)
-        rangeCircle.fillColor = activeColor.withAlphaComponent(onHighGround && canPlace ? 0.14 : 0.08)
-        rangeCircle.lineWidth = onHighGround && canPlace ? 2.0 : 1.5
-        rangeCircle.zPosition = 21
-        scene.addChild(rangeCircle)
-        previewRangeNode = rangeCircle
+    func clearPadHighlights() {
+        snappedPadCoord = nil
+        padHighlightRings.removeAll()
+        padHighlightLayer?.removeFromParent()
+        padHighlightLayer = nil
     }
 
     func clearPreview() {
@@ -206,8 +337,143 @@ class TowerPlacementManager {
 
     /// Current polar radii of the drag range shape (for smooth interpolation).
     private var currentRadii: [CGFloat] = []
+    /// Live finger target updated continuously during freeform detach catch-up glide.
+    private var freeformTarget: CGPoint = .zero
 
-    /// Create a persistent drag preview. Range circle is a child of sprite — moves with it.
+    /// Builds a composite ghost sprite using the tower's actual base + turret artwork,
+    /// soft contact shadow, footprint ring, and an invalid X badge (never a raw colored square).
+    private func buildDragGhostSprite(type: TowerType) -> SKSpriteNode {
+        let cellBase: CGFloat = Constants.SpriteSize.towerBase
+        let visualScale: CGFloat = cellBase / 38.0
+        let footprint = type.footprint
+        let footprintSize = CGSize(
+            width: cellBase * CGFloat(footprint.cols),
+            height: cellBase * CGFloat(footprint.rows)
+        )
+        let towerTex = AnimationTextureCache.shared.towerTextures[type]
+        let renderSize: CGSize
+        if let overrideSize = towerTex?.baseRenderSize {
+            renderSize = CGSize(width: overrideSize.width * visualScale, height: overrideSize.height * visualScale)
+        } else {
+            renderSize = footprintSize
+        }
+
+        let root = SKSpriteNode(color: .clear, size: renderSize)
+
+        let ring: SKShapeNode
+        let ringInk: SKShapeNode
+        if footprint.rows == 1 && footprint.cols == 1 {
+            let r = max(renderSize.width, renderSize.height) * 0.56
+            ring = SKShapeNode(circleOfRadius: r)
+            ringInk = SKShapeNode(circleOfRadius: r)
+        } else {
+            let rectSize = CGSize(width: footprintSize.width + 6, height: footprintSize.height + 6)
+            ring = SKShapeNode(rectOf: rectSize, cornerRadius: 8)
+            ringInk = SKShapeNode(rectOf: rectSize, cornerRadius: 8)
+        }
+        ringInk.name = "ghostFootprintInk"
+        ringInk.fillColor = .clear
+        ringInk.zPosition = -3
+        root.addChild(ringInk)
+
+        ring.name = "ghostFootprintRing"
+        ring.zPosition = -2
+        root.addChild(ring)
+
+        let shadowSize = CGSize(width: renderSize.width * 1.15, height: renderSize.height * 1.15)
+        let shadow = SKSpriteNode(texture: TowerEntity.softShadowTexture, size: shadowSize)
+        shadow.position = CGPoint(x: 2.0, y: -3.0)
+        shadow.zPosition = -1
+        root.addChild(shadow)
+
+        if let baseTex = towerTex?.base {
+            let base = SKSpriteNode(texture: baseTex, size: renderSize)
+            base.name = "ghostBaseSprite"
+            base.zPosition = 0
+            root.addChild(base)
+        } else {
+            let fallback = SKSpriteNode(color: Constants.UIPalette.surfaceControl, size: renderSize)
+            fallback.name = "ghostBaseSprite"
+            fallback.zPosition = 0
+            root.addChild(fallback)
+        }
+
+        if let turretTex = towerTex?.turret {
+            let turretSize = CGSize(
+                width: towerTex!.turretSize.width * visualScale,
+                height: towerTex!.turretSize.height * visualScale
+            )
+            let turret = SKSpriteNode(texture: turretTex, size: turretSize)
+            turret.name = "ghostTurretSprite"
+            turret.anchorPoint = towerTex!.turretAnchor
+            turret.position = CGPoint(
+                x: towerTex!.turretPosition.x * visualScale,
+                y: towerTex!.turretPosition.y * visualScale
+            )
+            turret.zPosition = 2
+            root.addChild(turret)
+        }
+
+        // Stenciled field-manual "no-go" X stamp (non-color cue, hidden when valid)
+        let badge = SKShapeNode(circleOfRadius: 9.5)
+        badge.name = "ghostInvalidBadge"
+        badge.fillColor = Constants.UIPalette.surfacePrimary.withAlphaComponent(0.95)
+        badge.strokeColor = Self.inkColor
+        badge.lineWidth = 1.6
+        badge.position = CGPoint(x: renderSize.width * 0.36, y: renderSize.height * 0.36)
+        badge.zPosition = 4
+        let xPath = CGMutablePath()
+        xPath.move(to: CGPoint(x: -3.8, y: -3.8))
+        xPath.addLine(to: CGPoint(x: 3.8, y: 3.8))
+        xPath.move(to: CGPoint(x: 3.8, y: -3.8))
+        xPath.addLine(to: CGPoint(x: -3.8, y: 3.8))
+        let xMark = SKShapeNode(path: xPath)
+        xMark.strokeColor = Constants.UIPalette.dangerBright
+        xMark.lineWidth = 1.8
+        xMark.lineCap = .round
+        badge.addChild(xMark)
+        badge.isHidden = true
+        root.addChild(badge)
+
+        return root
+    }
+
+    private func applyGhostStyle(to sprite: SKSpriteNode, valid: Bool, onHighGround: Bool) {
+        let base = sprite.childNode(withName: "ghostBaseSprite") as? SKSpriteNode
+        let turret = sprite.childNode(withName: "ghostTurretSprite") as? SKSpriteNode
+        let ring = sprite.childNode(withName: "ghostFootprintRing") as? SKShapeNode
+        let ringInk = sprite.childNode(withName: "ghostFootprintInk") as? SKShapeNode
+        let invalidBadge = sprite.childNode(withName: "ghostInvalidBadge")
+
+        if valid {
+            sprite.alpha = onHighGround ? 0.95 : 0.92
+            base?.colorBlendFactor = 0
+            turret?.colorBlendFactor = 0
+            // Keep footprint disc transparent so the painted sand texture shows cleanly under the turret
+            let accent = onHighGround ? Self.paleBrassColor : Self.warmParchmentColor
+            ring?.strokeColor = accent.withAlphaComponent(onHighGround ? 0.58 : 0.48)
+            ring?.fillColor = .clear
+            ring?.lineWidth = 1.4
+            ringInk?.strokeColor = Self.inkColor.withAlphaComponent(0.20)
+            ringInk?.lineWidth = 2.6
+            invalidBadge?.isHidden = true
+        } else {
+            sprite.alpha = 0.78
+            base?.color = Self.mutedRustColor
+            base?.colorBlendFactor = 0.34
+            turret?.color = Self.mutedRustColor
+            turret?.colorBlendFactor = 0.34
+            ring?.strokeColor = Self.mutedRustColor.withAlphaComponent(0.84)
+            ring?.fillColor = Constants.UIPalette.dangerSurface.withAlphaComponent(0.20)
+            ring?.lineWidth = 1.8
+            ringInk?.strokeColor = Self.inkColor.withAlphaComponent(0.42)
+            ringInk?.lineWidth = 3.4
+            invalidBadge?.isHidden = false
+        }
+    }
+
+    /// Create a persistent drag preview. Range overlay sits on the scene at zPosition 22
+    /// (below towers, HUD, and dock so it never slices over UI).
     func createDragPreview(type: TowerType, at gridPos: (row: Int, col: Int)) -> (sprite: SKSpriteNode, range: SKShapeNode)? {
         guard let scene else { return nil }
         let footprint = type.footprint
@@ -216,59 +482,71 @@ class TowerPlacementManager {
         let canPlace = scene.gridMap.canPlaceTower(atRow: anchor.row, col: anchor.col, footprint: footprint)
         let affordable = scene.economyManager.canAfford(type.cost)
         let valid = canPlace && affordable
+        let onHighGround = scene.gridMap.cell(atRow: anchor.row, col: anchor.col)?.terrain == .highGround
 
-        let color = valid ? type.color.withAlphaComponent(0.5) : UIColor.red.withAlphaComponent(0.5)
-        let sprite = SKSpriteNode(color: color,
-                                   size: CGSize(width: Constants.SpriteSize.towerPreview * CGFloat(footprint.cols),
-                                                height: Constants.SpriteSize.towerPreview * CGFloat(footprint.rows)))
+        let sprite = buildDragGhostSprite(type: type)
         sprite.position = worldPos
-        sprite.zPosition = 110
+        sprite.zPosition = 88
+        applyGhostStyle(to: sprite, valid: valid, onHighGround: onHighGround)
         scene.addChild(sprite)
 
         let range = effectiveRange(type: type, gridPos: anchor)
-        let onHighGround = scene.gridMap.cell(atRow: anchor.row, col: anchor.col)?.terrain == .highGround
         currentRadii = scene.gridMap.occlusionRadii(
             from: worldPos, radius: range,
             towerOnHighGround: onHighGround,
             sampleCount: Self.radiiSampleCount)
 
         let path = GridMap.pathFromRadii(currentRadii)
-        let rangeNode = SKShapeNode(path: path)
-        rangeNode.position = .zero
-        let gold = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1.0)
-        let tintColor: UIColor = valid ? (onHighGround ? gold : type.color) : .red
-        rangeNode.strokeColor = tintColor.withAlphaComponent(0.72)
-        rangeNode.fillColor = tintColor.withAlphaComponent(onHighGround && valid ? 0.14 : 0.08)
-        rangeNode.lineWidth = onHighGround && valid ? 2.0 : 1.5
-        rangeNode.zPosition = -1
-        sprite.addChild(rangeNode)
+        let rangeNode = Self.makeRangeOverlayNode(
+            path: path,
+            radius: range,
+            onHighGround: onHighGround,
+            isSelectedState: false
+        )
+        rangeNode.position = worldPos
+        Self.applyRangeOverlayStyle(
+            to: rangeNode,
+            path: path,
+            radius: range,
+            valid: valid,
+            onHighGround: onHighGround,
+            isSelectedState: false
+        )
+        scene.addChild(rangeNode)
 
+        setSnappedPad(valid ? GridCoord(row: anchor.row, col: anchor.col) : nil)
         return (sprite, rangeNode)
     }
 
-    /// Create drag preview at an arbitrary world point (when outside grid).
+    /// Create drag preview at an arbitrary world point (when outside any valid pad).
     func createDragPreviewFreeform(type: TowerType, at worldPos: CGPoint) -> (sprite: SKSpriteNode, range: SKShapeNode)? {
         guard let scene else { return nil }
-        let footprint = type.footprint
-        let color = UIColor.red.withAlphaComponent(0.5)
-        let sprite = SKSpriteNode(color: color,
-                                   size: CGSize(width: Constants.SpriteSize.towerPreview * CGFloat(footprint.cols),
-                                                height: Constants.SpriteSize.towerPreview * CGFloat(footprint.rows)))
+        let sprite = buildDragGhostSprite(type: type)
         sprite.position = worldPos
-        sprite.zPosition = 110
+        sprite.zPosition = 88
+        applyGhostStyle(to: sprite, valid: false, onHighGround: false)
         scene.addChild(sprite)
 
         currentRadii = [CGFloat](repeating: type.baseRange, count: Self.radiiSampleCount)
         let path = GridMap.pathFromRadii(currentRadii)
-        let rangeNode = SKShapeNode(path: path)
-        rangeNode.position = .zero
-        rangeNode.strokeColor = UIColor.red.withAlphaComponent(0.3)
-        rangeNode.fillColor = UIColor.red.withAlphaComponent(0.05)
-        rangeNode.lineWidth = 1
-        rangeNode.zPosition = -1
-        rangeNode.alpha = 0.3
-        sprite.addChild(rangeNode)
+        let rangeNode = Self.makeRangeOverlayNode(
+            path: path,
+            radius: type.baseRange,
+            onHighGround: false,
+            isSelectedState: false
+        )
+        rangeNode.position = worldPos
+        Self.applyRangeOverlayStyle(
+            to: rangeNode,
+            path: path,
+            radius: type.baseRange,
+            valid: false,
+            onHighGround: false,
+            isSelectedState: false
+        )
+        scene.addChild(rangeNode)
 
+        setSnappedPad(nil)
         return (sprite, rangeNode)
     }
 
@@ -283,19 +561,22 @@ class TowerPlacementManager {
         let canPlace = scene.gridMap.canPlaceTower(atRow: anchor.row, col: anchor.col, footprint: footprint)
         let affordable = scene.economyManager.canAfford(type.cost)
         let valid = canPlace && affordable
-
-        // Update sprite color
-        sprite.color = valid ? type.color.withAlphaComponent(0.5) : UIColor.red.withAlphaComponent(0.5)
-
-        // Animate sprite to cell center — range follows as child
-        sprite.removeAllActions()
-        let moveAction = SKAction.move(to: worldPos, duration: duration)
-        moveAction.timingMode = .easeOut
-        sprite.run(moveAction)
-
-        // Compute target polar radii for the new cell
-        let newEffective = effectiveRange(type: type, gridPos: anchor)
         let onHighGround = scene.gridMap.cell(atRow: anchor.row, col: anchor.col)?.terrain == .highGround
+        let animDuration = UIAccessibility.isReduceMotionEnabled ? 0.0 : duration
+
+        applyGhostStyle(to: sprite, valid: valid, onHighGround: onHighGround)
+        setSnappedPad(valid ? GridCoord(row: anchor.row, col: anchor.col) : nil)
+
+        sprite.removeAllActions()
+        if animDuration > 0 {
+            let moveAction = SKAction.move(to: worldPos, duration: animDuration)
+            moveAction.timingMode = .easeOut
+            sprite.run(moveAction)
+        } else {
+            sprite.position = worldPos
+        }
+
+        let newEffective = effectiveRange(type: type, gridPos: anchor)
         let targetRadii = scene.gridMap.occlusionRadii(
             from: worldPos, radius: newEffective,
             towerOnHighGround: onHighGround,
@@ -304,39 +585,99 @@ class TowerPlacementManager {
         let startRadii = currentRadii
         currentRadii = targetRadii
 
-        // Update colors
-        let gold = UIColor(red: 1.0, green: 0.84, blue: 0.25, alpha: 1.0)
-        let tintColor: UIColor = valid ? (onHighGround ? gold : type.color) : .red
-        range.strokeColor = tintColor.withAlphaComponent(0.72)
-        range.fillColor = tintColor.withAlphaComponent(onHighGround && valid ? 0.14 : 0.08)
-        range.lineWidth = onHighGround && valid ? 2.0 : 1.5
-        range.alpha = 1.0
-
-        // Morph path frame-by-frame: interpolate each polar radius from old → new
+        Self.applyRangeOverlayStyle(
+            to: range,
+            path: nil,
+            radius: newEffective,
+            valid: valid,
+            onHighGround: onHighGround,
+            isSelectedState: false
+        )
         range.removeAllActions()
-        let count = Self.radiiSampleCount
-        let morphAction = SKAction.customAction(withDuration: duration) { node, elapsed in
-            guard let shapeNode = node as? SKShapeNode else { return }
-            let t = min(CGFloat(elapsed) / CGFloat(duration), 1.0)
-            // Ease-out
-            let eased = 1.0 - (1.0 - t) * (1.0 - t)
-            var interpolated = [CGFloat](repeating: 0, count: count)
-            for i in 0..<count {
-                interpolated[i] = startRadii[i] + (targetRadii[i] - startRadii[i]) * eased
+        if animDuration > 0 {
+            let moveRange = SKAction.move(to: worldPos, duration: animDuration)
+            moveRange.timingMode = .easeOut
+            let count = Self.radiiSampleCount
+            let morphAction = SKAction.customAction(withDuration: animDuration) { node, elapsed in
+                guard let shapeNode = node as? SKShapeNode else { return }
+                let t = min(CGFloat(elapsed) / CGFloat(animDuration), 1.0)
+                let eased = 1.0 - (1.0 - t) * (1.0 - t)
+                var interpolated = [CGFloat](repeating: 0, count: count)
+                for i in 0..<count {
+                    interpolated[i] = startRadii[i] + (targetRadii[i] - startRadii[i]) * eased
+                }
+                let solid = GridMap.pathFromRadii(interpolated)
+                Self.updateRangeOverlayPath(shapeNode, path: solid)
             }
-            shapeNode.path = GridMap.pathFromRadii(interpolated)
+            range.run(SKAction.group([moveRange, morphAction]))
+        } else {
+            range.position = worldPos
+            let solid = GridMap.pathFromRadii(targetRadii)
+            Self.updateRangeOverlayPath(range, path: solid)
         }
-        range.run(morphAction)
     }
 
-    /// Move drag preview to follow finger when outside the grid.
-    func moveDragPreviewFreeform(sprite: SKSpriteNode, range: SKShapeNode, to worldPos: CGPoint) {
+    /// Move drag preview to follow finger when outside any valid pad.
+    /// When detaching from a snapped pad (`fromSnapped == true`), smoothly glides from the pad
+    /// to the live moving finger target over `duration` instead of teleporting.
+    func moveDragPreviewFreeform(
+        sprite: SKSpriteNode,
+        range: SKShapeNode,
+        type: TowerType,
+        to worldPos: CGPoint,
+        fromSnapped: Bool = false,
+        duration: TimeInterval = 0.08
+    ) {
+        freeformTarget = worldPos
+        applyGhostStyle(to: sprite, valid: false, onHighGround: false)
+        setSnappedPad(nil)
+        Self.applyRangeOverlayStyle(
+            to: range,
+            path: nil,
+            radius: type.baseRange,
+            valid: false,
+            onHighGround: false,
+            isSelectedState: false
+        )
+
+        let animDuration = UIAccessibility.isReduceMotionEnabled ? 0.0 : duration
+        if fromSnapped && animDuration > 0 {
+            let startOffset = CGPoint(x: sprite.position.x - worldPos.x, y: sprite.position.y - worldPos.y)
+            currentRadii = [CGFloat](repeating: type.baseRange, count: Self.radiiSampleCount)
+
+            sprite.removeAllActions()
+            range.removeAllActions()
+
+            let glideAction = SKAction.customAction(withDuration: animDuration) { [weak self, weak range] node, elapsed in
+                guard let self else { return }
+                let t = min(CGFloat(elapsed) / CGFloat(animDuration), 1.0)
+                let eased = 1.0 - (1.0 - t) * (1.0 - t)
+                let remaining = 1.0 - eased
+                let pos = CGPoint(
+                    x: self.freeformTarget.x + startOffset.x * remaining,
+                    y: self.freeformTarget.y + startOffset.y * remaining
+                )
+                node.position = pos
+                range?.position = pos
+            }
+            sprite.run(glideAction, withKey: "freeformCatchup")
+            return
+        }
+
+        // If a detach catch-up glide is already running, let it smoothly track the updated `freeformTarget`
+        if sprite.action(forKey: "freeformCatchup") != nil {
+            return
+        }
+
         sprite.removeAllActions()
         sprite.position = worldPos
-        sprite.color = UIColor.red.withAlphaComponent(0.5)
-
         range.removeAllActions()
-        range.alpha = 0.3
+        range.position = worldPos
+        if fromSnapped {
+            currentRadii = [CGFloat](repeating: type.baseRange, count: Self.radiiSampleCount)
+            let solid = GridMap.pathFromRadii(currentRadii)
+            Self.updateRangeOverlayPath(range, path: solid)
+        }
     }
 
     /// Compute the effective range for a tower type at a given grid position.

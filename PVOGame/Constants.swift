@@ -59,10 +59,10 @@ class Constants{
         static let gunPanelTopInset: CGFloat = 100
         static let gunPanelHeight: CGFloat = 195
         static let gunCellSize = CGSize(width: 300, height: 170)
-        static let settingsButtonSize = CGSize(width: 40, height: 36)
+        static let settingsButtonSize = CGSize(width: 44, height: 36)
         static let settingsButtonInsets = CGPoint(x: 16, y: 34)
         static let settingsMenuWidthRatio: CGFloat = 0.78
-        static let settingsMenuHeight: CGFloat = 276
+        static let settingsMenuHeight: CGFloat = 264
         static let defaultLives = 10
         static let scorePerDrone = 100
         static let scorePerMineLayerDrone = 250
@@ -729,6 +729,8 @@ class Constants{
     struct UIPalette {
         static let surfacePrimary      = UIColor(red: 0.086, green: 0.106, blue: 0.090, alpha: 0.95)
         static let surfaceElevated     = UIColor(red: 0.133, green: 0.165, blue: 0.137, alpha: 0.96)
+        static let surfacePanel        = UIColor(red: 0.212, green: 0.278, blue: 0.220, alpha: 0.98)
+        static let surfaceControl      = UIColor(red: 0.282, green: 0.353, blue: 0.290, alpha: 1.0)
         static let surfaceDisabled     = UIColor(red: 0.110, green: 0.125, blue: 0.112, alpha: 0.55)
         static let borderSubtle        = UIColor(red: 0.243, green: 0.302, blue: 0.251, alpha: 1.0)
         static let borderActive        = UIColor(red: 0.400, green: 0.769, blue: 0.427, alpha: 1.0)
@@ -745,7 +747,8 @@ class Constants{
         static let textPrimary         = UIColor(red: 0.949, green: 0.957, blue: 0.933, alpha: 1.0)
         static let textSecondary       = UIColor(red: 0.604, green: 0.659, blue: 0.608, alpha: 1.0)
         static let backdrop            = UIColor(red: 0.055, green: 0.071, blue: 0.059, alpha: 0.82)
-        static let fontBold            = "DINAlternate-Bold"
+        static let fontBold            = "AvenirNext-Bold"
+        static let fontHUD             = "AvenirNext-Bold"
         static let fontRegular         = "AvenirNext-DemiBold"
 
         /// Derives lighter highlight or darker shadow shades from a semantic token.

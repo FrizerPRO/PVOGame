@@ -60,7 +60,7 @@ extension InPlaySKScene {
     func setupSettingsMenu(_ view: SKView) {
         let backdrop = UIView(frame: view.bounds)
         backdrop.translatesAutoresizingMaskIntoConstraints = false
-        backdrop.backgroundColor = Constants.UIPalette.backdrop
+        backdrop.backgroundColor = Constants.UIPalette.backdrop.withAlphaComponent(0.56)
         backdrop.isHidden = true
         view.addSubview(backdrop)
         NSLayoutConstraint.activate([
@@ -89,6 +89,7 @@ extension InPlaySKScene {
 
     func presentPauseMenu() {
         guard currentPhase == .build || currentPhase == .combat else { return }
+        releasePressedTacticalButton()
         dismissTowerActionPanel()
         selectedTower?.hideRangeIndicator()
         selectedTower = nil
